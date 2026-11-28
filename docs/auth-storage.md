@@ -1,6 +1,6 @@
 # Authentication storage
 
-Agreed on 2026-11-28. This document fixes where credentials, roles, verification evidence, login sessions, and one-time tokens are stored, and how an authenticated identity maps to a Client. The tables and migration `0002_authentication` are implemented in `v_web.models.auth`; hashing, login, registration, and the flows below are not implemented yet.
+Agreed on 2026-11-28. This document fixes where credentials, roles, verification evidence, login sessions, and one-time tokens are stored, and how an authenticated identity maps to a Client. The tables and migration `0002_authentication` are implemented in `v_web.models.auth`. Password hashing ([password hashing](password-hashing.md)) and the owner-creation command ([owner account](owner-account.md)) are implemented; login, registration, and the flows below are not implemented yet.
 
 ## Approved decisions
 
@@ -8,7 +8,7 @@ Agreed on 2026-11-28. This document fixes where credentials, roles, verification
 | --- | --- |
 | Credential and role storage | One `identity` table for every authenticated principal, with a `role` of `owner` or `client`. |
 | Mapping to Client | A client identity references its Client through a unique `client_id`, giving 1:1 mapping. The `client` table and the approved [Client field contract](client-fields.md) are unchanged. |
-| Owner | Exactly one owner. The database refuses a second `role = 'owner'` row. The owner has no Client record and stores its own login email on the identity. |
+| Owner | Exactly one owner. The database refuses a second `role = 'owner'` row. The owner has no Client record and stores its own login email on the identity. It is created only through the [operator command](owner-account.md). |
 | Client email | Stored only in `Client.email`; a client identity has no email of its own, so the two cannot drift apart. |
 | Sessions and tokens | Separate `auth_session` and `auth_token` tables. Only SHA-256 digests are stored, never raw tokens. |
 | Revocation | Individual revocation uses `revoked_at`; bulk revocation also bumps `identity.session_version`. |
@@ -88,4 +88,4 @@ The schema is a backstop. These rules need transactional enforcement by the serv
 
 ## Not part of this schema
 
-These remain separate tasks in [TASKS.md](../TASKS.md) and add their own tables or columns through later migrations: the controlled owner-account setup, Argon2id hashing, rate-limit storage and limits, CSRF state, the private lifecycle and status-transition history, the session effect of verified email changes, and any `email_change` token purpose.
+These remain separate tasks in [TASKS.md](../TASKS.md) and add their own tables or columns through later migrations: rate-limit storage and limits, CSRF state, the private lifecycle and status-transition history, the session effect of verified email changes, and any `email_change` token purpose.

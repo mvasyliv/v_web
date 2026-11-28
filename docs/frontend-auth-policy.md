@@ -29,7 +29,7 @@ Agreed on 2026-11-27. This document selects the first-version approach; it does 
 ## Credentials and authenticated identity
 
 - Reuse the canonical email rules in the [email policy](client-email-policy.md) for login lookup. Preserve the agreed verification and invitation flows.
-- Hash and verify passwords with a maintained Argon2id implementation; do not write custom password cryptography, store plaintext passwords, or put credentials in client response schemas.
+- Hash and verify passwords with a maintained Argon2id implementation, as implemented in `v_web.passwords` and described in [password hashing](password-hashing.md); do not write custom password cryptography, store plaintext passwords, or put credentials in client response schemas.
 - Client-chosen passwords must be 15 to 128 characters long, without composition rules, as defined in the [client schemas](client-schemas.md#validation-rules). Self-registration collects the password; the account becomes active only after email verification.
 - Use generic errors for incorrect email/password combinations. Rate-limit login and email-based authentication flows; confirm exact limits before implementing them.
 - Client login requires `account_status = active` and current activation readiness under the [status policy](client-status-policy.md). Public registration and account claiming must never create owner privileges.
@@ -100,4 +100,4 @@ Apply the approved [cooperation lifecycle policy](client-cooperation-policy.md).
 
 Exact rate-limit settings and session handling for verified email changes still require definition in [TASKS.md](../TASKS.md). The credential, role, session, and one-time-token tables are defined in the [authentication storage](auth-storage.md) contract and created by migration `0002_authentication`. Client input validation, including password length, is defined in the [client schemas](client-schemas.md). Client status values and registration defaults are approved in the [status policy](client-status-policy.md); implementation must preserve these and the approved field/lifecycle contracts.
 
-Add Jinja2/form-handling and password-hashing dependencies only in their implementation tasks. Login and session logic, CSRF enforcement, pages, and verification of the behavior above are all still pending.
+Argon2id hashing is implemented ([password hashing](password-hashing.md)), and the single owner is created by an operator command ([owner account](owner-account.md)). Add the Jinja2/form-handling dependencies only in their implementation tasks. Login and session logic, CSRF enforcement, pages, and verification of the behavior above are all still pending.

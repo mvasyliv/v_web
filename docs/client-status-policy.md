@@ -35,7 +35,7 @@ There is no `pending_approval` stage in the first version. New clients do not ne
 - Assign these defaults on the server for both paths, consistently in models and database defaults. Do not accept status values from public registration or profile-editing requests.
 - Creating a record or sending an email is not proof of email ownership. An owner-created client must still complete the approved invitation/password-setup flow.
 - The initial cooperation status does not authorize login or order submission while account activation is incomplete.
-- These defaults concern customer Client records. They do not grant owner privileges or define the separate owner-identity bootstrap/storage model.
+- These defaults concern customer Client records. They do not grant owner privileges; the separate owner identity is defined by the [authentication storage](auth-storage.md) contract and created through the [owner account](owner-account.md) command.
 
 ## Activation readiness
 

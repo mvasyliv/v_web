@@ -8,6 +8,7 @@ version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "email-validator>=2.4.0",
     "fastapi",
     "pydantic>=2.14.4",
@@ -15,6 +16,9 @@ dependencies = [
     "sqlmodel>=0.0.50",
     "uvicorn",
 ]
+
+[project.scripts]
+v-web = "v_web.cli:main"
 
 [dependency-groups]
 dev = [

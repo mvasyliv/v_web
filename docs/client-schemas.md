@@ -25,11 +25,11 @@ Agreed on 2026-11-27. The schemas live in `v_web.schemas`; email normalization l
 | `email` | Required. Normalized by `normalize_email()`, described below. |
 | `phone` | Optional. Whitespace is trimmed and a blank value becomes `null`. At most 32 characters, containing at least one digit and only ASCII digits, spaces, and `+ ( ) - .`. No country-specific format is enforced. |
 | `company` | Optional. Whitespace is trimmed and a blank value becomes `null`. At most 200 characters, free of control characters. |
-| `password` | Registration only. 15 to 128 characters, counted as Unicode code points, with no composition rules, following NIST SP 800-63B-4. Passwords are never trimmed or altered and are stored in a `SecretStr`, so `repr()` and JSON output mask them. |
+| `password` | Registration only. 15 to 128 characters, counted as Unicode code points after NFKC normalization, with no composition rules, following NIST SP 800-63B-4. Lone surrogates are rejected. Passwords are never trimmed or altered by the schema and are stored in a `SecretStr`, so `repr()` and JSON output mask them. |
 
 Lengths are counted after trimming. Inputs that are too long are rejected rather than truncated. Control characters include tabs and newlines; lone Unicode surrogates are rejected too.
 
-Password hashing, Unicode normalization before hashing, and breached-password checks belong to the Argon2id hashing task.
+The password is hashed with Argon2id after NFKC normalization, and the length limits are applied to the normalized value; see [password hashing](password-hashing.md). The breached-password check is still pending there.
 
 ## Email normalization
 

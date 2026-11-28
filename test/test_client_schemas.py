@@ -222,6 +222,21 @@ def test_password_length_is_enforced(password: str) -> None:
     assert error_types(error.value) == {"value_error"}
 
 
+def test_password_length_is_counted_after_unicode_normalization() -> None:
+    decomposed = "e\u0301" * 15
+
+    assert registration(password=decomposed).password.get_secret_value() == decomposed
+    with pytest.raises(ValidationError) as error:
+        registration(password="e\u0301" * 8)
+    assert error_types(error.value) == {"value_error"}
+
+
+def test_password_with_lone_surrogates_is_rejected() -> None:
+    with pytest.raises(ValidationError) as error:
+        registration(password="\ud800" * 15)
+    assert error_types(error.value) == {"value_error"}
+
+
 def test_validation_errors_do_not_reveal_submitted_values() -> None:
     secret = "my secret value"
     with pytest.raises(ValidationError) as error:

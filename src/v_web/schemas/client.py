@@ -14,12 +14,11 @@ from sqlmodel import SQLModel
 
 from v_web.email_address import normalize_email
 from v_web.models.client import AccountStatus, CooperationStatus
+from v_web.passwords import validate_password
 
 NAME_MAX_LENGTH = 100
 COMPANY_MAX_LENGTH = 200
 PHONE_MAX_LENGTH = 32
-PASSWORD_MIN_LENGTH = 15
-PASSWORD_MAX_LENGTH = 128
 
 _PHONE_PATTERN = re.compile(r"[0-9 +().\-]+")
 # Control characters and lone surrogates (which cannot be stored as UTF-8).
@@ -62,10 +61,8 @@ def _validate_phone(value: str) -> str:
 
 
 def _validate_password(value: SecretStr) -> SecretStr:
-    if not PASSWORD_MIN_LENGTH <= len(value) <= PASSWORD_MAX_LENGTH:
-        raise ValueError(
-            f"Password must be {PASSWORD_MIN_LENGTH} to {PASSWORD_MAX_LENGTH} characters long."
-        )
+    # The value stays unchanged; only the rules shared with hashing are applied.
+    validate_password(value)
     return value
 
 
