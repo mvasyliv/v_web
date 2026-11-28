@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Confirm your email - v_web{% endblock %}
+{% block heading %}Confirm your email address{% endblock %}
+{% block content %}
+  {% if failed %}
+  <div role="alert">
+    <p>
+      The link is invalid or has expired, or the password is incorrect. Check the
+      password and try again, or register again to receive a new link.
+    </p>
+  </div>
+  {% endif %}
+  <p>Enter the password you chose when registering to confirm this address.</p>
+  <form method="post" action="/register/verify">
+    <input type="hidden" name="token" value="{{ token }}">
+    <p>
+      <label for="password">Password</label><br>
+      <input id="password" name="password" type="password" maxlength="128"
+             autocomplete="current-password" required>
+    </p>
+    <p><button type="submit">Confirm email address</button></p>
+  </form>
+{% endblock %}

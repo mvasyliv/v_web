@@ -20,6 +20,7 @@ These rules apply to every agent working anywhere in this repository.
 - Follow the approved [authentication storage](docs/auth-storage.md) contract for credentials, the single owner, identity-to-Client mapping, login sessions, and one-time tokens; never add credential or role fields to Client.
 - Hash and verify every password only through `v_web.passwords`, following the approved [password hashing](docs/password-hashing.md) rules. Create the site owner only through the operator command in [owner account](docs/owner-account.md); never add an HTTP path that creates or assigns an owner.
 - Follow the approved [Client email and account-claim policy](docs/client-email-policy.md) for normalization, uniqueness, and invitations.
+- Follow [self-registration](docs/registration.md) for the registration and email-verification flow, settings, token handling, and neutral responses; never echo passwords or raw input, and never log tokens or verification links.
 - Follow the approved [Client cooperation lifecycle policy](docs/client-cooperation-policy.md) for access after ending cooperation, order restrictions, reactivation, and personal-data retention.
 - Follow the approved [Order field and lifecycle contract](docs/order-policy.md) for request fields, optional project references, status transitions, and actor permissions.
 - Follow the approved [frontend and authentication policy](docs/frontend-auth-policy.md): Jinja2 server-rendered pages, Argon2id passwords, database-backed opaque cookie sessions, and CSRF protection.

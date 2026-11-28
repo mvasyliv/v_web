@@ -43,7 +43,7 @@ The checklist below tracks the planned work. Resolve the product decisions first
 
 - [x] Define credential/role storage, identity-to-Client mapping, and authentication/session tables and migrations without silently changing the approved Client field contract. See the [authentication storage](docs/auth-storage.md) contract.
 - [x] Add maintained Argon2id password-hashing support and a controlled way to create the site-owner account; public registration must never grant owner privileges. See [password hashing](docs/password-hashing.md) and the [owner account](docs/owner-account.md) command.
-- [ ] Implement self-registration with input validation, email ownership verification, and duplicate-email handling; never echo submitted passwords or raw validation input in error responses.
+- [x] Implement self-registration with input validation, email ownership verification, and duplicate-email handling; never echo submitted passwords or raw validation input in error responses. See [self-registration](docs/registration.md).
 - [ ] Implement owner-created client records with a secure invitation or account-claim flow so clients choose their own passwords.
 - [ ] Enforce the approved defaults for both creation paths and guarded activation after email verification and client password setup.
 - [ ] Implement login/logout with database-backed opaque sessions, secure cookies, token rotation, a 12-hour absolute limit, a 30-minute idle timeout, and revocation enforcement.
@@ -76,8 +76,8 @@ The checklist below tracks the planned work. Resolve the product decisions first
 
 ### 6. Connect the website pages
 
-- [ ] Add Jinja2 and form-handling dependencies; set up shared templates and local static assets inside the application package, with package-relative resource paths.
-- [ ] Add registration, invitation acceptance, email verification, login, logout, and password-recovery pages.
+- [ ] Add Jinja2 and form-handling dependencies; set up shared templates and local static assets inside the application package, with package-relative resource paths. Partly done: `jinja2`, `python-multipart`, and a shared `base.html` template exist; local static assets and styling remain.
+- [ ] Add registration, invitation acceptance, email verification, login, logout, and password-recovery pages. Partly done: the registration and email-verification pages exist; the other pages remain.
 - [ ] Add private client pages for editing a profile, submitting an order, cancelling a new order, and viewing order history.
 - [ ] Add private owner pages for registering clients, editing client information, blocking/unblocking accounts, ending/restoring cooperation, and managing orders.
 - [ ] Verify the complete client and owner flows through the website, including denied access to another client's data.

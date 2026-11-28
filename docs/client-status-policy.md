@@ -119,3 +119,7 @@ All six combinations are valid persisted states. Owner operations retain their s
 Credential, role, and verification storage is defined in the [authentication storage](auth-storage.md) contract. Rate-limit settings and verified-email-change session handling remain separate tasks in [TASKS.md](../TASKS.md). Input validation rules are defined in the [client schemas](client-schemas.md). Automatic cleanup of never-activated records must not be inferred from invitation/session expiry; any additional cleanup policy needs separate approval.
 
 This contract does not implement migrations, activation, blocking, or UI actions.
+
+## Implementation notes
+
+Activation after email verification is implemented in [self-registration](registration.md). The private status-transition event table does not exist yet, so that activation does not write an event; the history task must add it.

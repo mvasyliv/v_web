@@ -40,6 +40,8 @@ def create_database_engine(database_path: Path) -> Engine:
     engine = create_engine(
         URL.create("sqlite+pysqlite", database=str(database_path)),
         connect_args={"check_same_thread": False, "autocommit": False},
+        # Failed statements must not put password hashes or token digests in logs.
+        hide_parameters=True,
     )
     event.listen(engine, "connect", _enable_foreign_keys)
     return engine
@@ -47,7 +49,7 @@ def create_database_engine(database_path: Path) -> Engine:
 
 def get_session(request: Request) -> Iterator[Session]:
     engine = getattr(request.app.state, "database_engine", None)
-    if not isinstance(engine, Engine):
+    if engine is None:
         raise RuntimeError("The database engine has not been initialized.")
     with Session(engine) as session:
         yield session

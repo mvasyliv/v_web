@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Register - v_web{% endblock %}
+{% block heading %}Register{% endblock %}
+{% block content %}
+  {% if errors %}
+  <div role="alert">
+    <p>Your registration was not submitted:</p>
+    <ul>
+      {% for message in errors %}
+      <li>{{ message }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <form method="post" action="/register">
+    <p>
+      <label for="name">Name</label><br>
+      <input id="name" name="name" type="text" maxlength="100" autocomplete="name" required>
+    </p>
+    <p>
+      <label for="email">Email</label><br>
+      <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
+    </p>
+    <p>
+      <label for="phone">Phone (optional)</label><br>
+      <input id="phone" name="phone" type="tel" maxlength="32" autocomplete="tel">
+    </p>
+    <p>
+      <label for="company">Company (optional)</label><br>
+      <input id="company" name="company" type="text" maxlength="200" autocomplete="organization">
+    </p>
+    <p>
+      <label for="password">Password (15 to 128 characters)</label><br>
+      <input id="password" name="password" type="password" minlength="15" maxlength="128"
+             autocomplete="new-password" required>
+    </p>
+    <p><button type="submit">Register</button></p>
+  </form>
+{% endblock %}

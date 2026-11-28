@@ -1,6 +1,6 @@
 from pydantic import SecretStr
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from v_web.email_address import normalize_email
 from v_web.models import Client, Identity, IdentityRole
@@ -21,7 +21,7 @@ class OwnerEmailInUseError(OwnerCreationError):
 
 
 def _owner_exists(session: Session) -> bool:
-    statement = select(Identity.id).where(Identity.role == IdentityRole.OWNER)
+    statement = select(col(Identity.id)).where(Identity.role == IdentityRole.OWNER)
     return session.exec(statement).first() is not None
 
 
@@ -43,7 +43,7 @@ def create_owner(session: Session, *, email: str, password: str | SecretStr) -> 
 
     if _owner_exists(session):
         raise OwnerAlreadyExistsError("An owner account already exists.")
-    client_statement = select(Client.id).where(Client.email == canonical_email)
+    client_statement = select(col(Client.id)).where(Client.email == canonical_email)
     if session.exec(client_statement).first() is not None:
         raise OwnerEmailInUseError("The email address already belongs to a client.")
 

@@ -1,0 +1,17 @@
+from pathlib import Path
+from typing import Any
+
+from fastapi import Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+
+TEMPLATES_DIRECTORY = Path(__file__).resolve().parent.parent / "templates"
+
+# Jinja2 escapes HTML templates by default; keep it that way.
+templates = Jinja2Templates(directory=TEMPLATES_DIRECTORY)
+
+
+def render(
+    request: Request, name: str, context: dict[str, Any] | None = None, *, status_code: int = 200
+) -> HTMLResponse:
+    return templates.TemplateResponse(request, name, context or {}, status_code=status_code)

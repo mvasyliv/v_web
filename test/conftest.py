@@ -1,13 +1,17 @@
 from collections.abc import Iterator
+from email.message import EmailMessage
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
 
 from v_web.database import create_database_engine
+from v_web.main import create_app
+from v_web.settings import Settings
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
@@ -40,3 +44,39 @@ def engine(database_path: Path, alembic_config: Config) -> Iterator[Engine]:
 def session(engine: Engine) -> Iterator[Session]:
     with Session(engine) as database_session:
         yield database_session
+
+
+class RecordingEmailSender:
+    """In-memory sender that keeps messages so tests can read verification links."""
+
+    def __init__(self) -> None:
+        self.messages: list[EmailMessage] = []
+
+    def send(self, message: EmailMessage) -> None:
+        self.messages.append(message)
+
+    def link(self, index: int = -1) -> str:
+        body = self.messages[index].get_content()
+        return next(line for line in body.splitlines() if "/register/verify?token=" in line)
+
+    def token(self, index: int = -1) -> str:
+        return self.link(index).split("token=", 1)[1]
+
+
+@pytest.fixture
+def email_sender() -> RecordingEmailSender:
+    return RecordingEmailSender()
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return Settings(base_url="http://localhost:8000", email_backend="file")
+
+
+@pytest.fixture
+def web_client(
+    engine: Engine, settings: Settings, email_sender: RecordingEmailSender
+) -> Iterator[TestClient]:
+    application = create_app(settings=settings, email_sender=email_sender)
+    with TestClient(application, follow_redirects=False) as client:
+        yield client
