@@ -2,7 +2,7 @@
 
 Agreed on 2026-11-27 for the first client-management milestone.
 
-This document defines the approved profile and lifecycle fields for Client. It does not define the authentication storage model. The SQLModel table and its database constraints are described in the [database documentation](database.md#client-table).
+This document defines the approved profile and lifecycle fields for Client. Credentials, roles, and login sessions are stored separately, as defined in the [authentication storage](auth-storage.md) contract; they add no Client fields. The SQLModel table and its database constraints are described in the [database documentation](database.md#client-table).
 
 ## Field contract
 
@@ -34,7 +34,7 @@ This document defines the approved profile and lifecycle fields for Client. It d
 
 The following remain open in [TASKS.md](../TASKS.md) and must not be inferred from this field list:
 
-- Credential/role storage and identity-to-Client mapping. The session mechanism follows the approved [frontend and authentication policy](frontend-auth-policy.md).
+- How a verified email change affects sessions and verification state. Credential/role storage and the identity-to-Client mapping are already defined in the [authentication storage](auth-storage.md) contract, and the session mechanism follows the approved [frontend and authentication policy](frontend-auth-policy.md).
 
 Request validation rules and response fields are defined in the [client schemas](client-schemas.md).
 

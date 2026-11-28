@@ -41,7 +41,7 @@ The checklist below tracks the planned work. Resolve the product decisions first
 
 ### 3. Add registration and access control
 
-- [ ] Define credential/role storage, identity-to-Client mapping, and authentication/session tables and migrations without silently changing the approved Client field contract.
+- [x] Define credential/role storage, identity-to-Client mapping, and authentication/session tables and migrations without silently changing the approved Client field contract. See the [authentication storage](docs/auth-storage.md) contract.
 - [ ] Add maintained Argon2id password-hashing support and a controlled way to create the site-owner account; public registration must never grant owner privileges.
 - [ ] Implement self-registration with input validation, email ownership verification, and duplicate-email handling; never echo submitted passwords or raw validation input in error responses.
 - [ ] Implement owner-created client records with a secure invitation or account-claim flow so clients choose their own passwords.

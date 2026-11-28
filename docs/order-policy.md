@@ -101,4 +101,4 @@ Cancellation changes status; it does not delete the order. Reopening preserves i
 
 ## Remaining work
 
-Project fields and visibility/deletion rules, precise input limits, and credential/role storage remain separate decisions in [TASKS.md](../TASKS.md). Client status values and defaults follow the [status policy](client-status-policy.md); the frontend and session mechanism follow the [frontend and authentication policy](frontend-auth-policy.md). Schema, API, UI, and automated enforcement of the approved order rules are still pending.
+Project fields and visibility/deletion rules and precise input limits remain separate decisions in [TASKS.md](../TASKS.md). Credential/role storage is defined in the [authentication storage](auth-storage.md) contract. Client status values and defaults follow the [status policy](client-status-policy.md); the frontend and session mechanism follow the [frontend and authentication policy](frontend-auth-policy.md). Schema, API, UI, and automated enforcement of the approved order rules are still pending.

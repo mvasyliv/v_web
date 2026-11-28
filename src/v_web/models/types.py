@@ -1,11 +1,25 @@
 from datetime import UTC, datetime
+from enum import StrEnum
 
+from sqlalchemy import Enum as SAEnum
 from sqlalchemy.engine import Dialect
 from sqlalchemy.types import DateTime, TypeDecorator
 
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def string_enum_type(enum_class: type[StrEnum], name: str) -> SAEnum:
+    # Persist the lowercase enum values rather than member names.
+    return SAEnum(
+        enum_class,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        validate_strings=True,
+        values_callable=lambda members: [member.value for member in members],
+    )
 
 
 class UTCDateTime(TypeDecorator[datetime]):

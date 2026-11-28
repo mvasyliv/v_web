@@ -34,7 +34,7 @@ Agreed on 2026-11-27. This document selects the first-version approach; it does 
 - Use generic errors for incorrect email/password combinations. Rate-limit login and email-based authentication flows; confirm exact limits before implementing them.
 - Client login requires `account_status = active` and current activation readiness under the [status policy](client-status-policy.md). Public registration and account claiming must never create owner privileges.
 - Resolve identity, roles, account restrictions, and record ownership on the server. Do not trust cookie contents, form fields, or hidden controls to assign these.
-- Define credential/role storage and the mapping of authenticated identities to Client before creating authentication tables. This agreement does not silently move, duplicate, or replace the approved [Client fields](client-fields.md).
+- Credentials, roles, and the mapping of authenticated identities to Client are stored as defined in the [authentication storage](auth-storage.md) contract. It does not move, duplicate, or replace the approved [Client fields](client-fields.md).
 
 ## Server-side session contract
 
@@ -98,6 +98,6 @@ Apply the approved [cooperation lifecycle policy](client-cooperation-policy.md).
 
 ## Remaining work
 
-Credential/role models, identity-to-Client mapping, exact rate-limit settings, and session handling for verified email changes still require definition in [TASKS.md](../TASKS.md). Client input validation, including password length, is defined in the [client schemas](client-schemas.md). Client status values and registration defaults are approved in the [status policy](client-status-policy.md); implementation must preserve these and the approved field/lifecycle contracts.
+Exact rate-limit settings and session handling for verified email changes still require definition in [TASKS.md](../TASKS.md). The credential, role, session, and one-time-token tables are defined in the [authentication storage](auth-storage.md) contract and created by migration `0002_authentication`. Client input validation, including password length, is defined in the [client schemas](client-schemas.md). Client status values and registration defaults are approved in the [status policy](client-status-policy.md); implementation must preserve these and the approved field/lifecycle contracts.
 
-Add Jinja2/form-handling and password-hashing dependencies only in their implementation tasks. Database session tables/migrations, CSRF enforcement, pages, and verification of the behavior above are all still pending.
+Add Jinja2/form-handling and password-hashing dependencies only in their implementation tasks. Login and session logic, CSRF enforcement, pages, and verification of the behavior above are all still pending.

@@ -41,7 +41,7 @@ There is no `pending_approval` stage in the first version. New clients do not ne
 
 An account is ready for activation only when the server has verified ownership of its current canonical email and securely stored a password established by that client through an approved flow.
 
-Do not trust submitted `email_verified` flags, status fields, or a site owner's assertion that an address is correct. Verification metadata and credentials belong to the authentication storage design; this policy does not add them to the approved Client profile fields.
+Do not trust submitted `email_verified` flags, status fields, or a site owner's assertion that an address is correct. Verification metadata and credentials are stored in the separate `identity` table defined in the [authentication storage](auth-storage.md) contract; this policy does not add them to the approved Client profile fields.
 
 After the final activation requirement is satisfied, the server transitions a `pending_activation` account to `active` without another owner-approval step. Check readiness and the current status atomically with the onboarding changes. A concurrent block must not be overwritten by an activation based on an older state.
 
@@ -116,6 +116,6 @@ All six combinations are valid persisted states. Owner operations retain their s
 
 ## Remaining work
 
-Credential/role storage, identity-to-Client mapping, verification metadata, rate-limit settings, and verified-email-change session handling remain separate tasks in [TASKS.md](../TASKS.md). Input validation rules are defined in the [client schemas](client-schemas.md). Automatic cleanup of never-activated records must not be inferred from invitation/session expiry; any additional cleanup policy needs separate approval.
+Credential, role, and verification storage is defined in the [authentication storage](auth-storage.md) contract. Rate-limit settings and verified-email-change session handling remain separate tasks in [TASKS.md](../TASKS.md). Input validation rules are defined in the [client schemas](client-schemas.md). Automatic cleanup of never-activated records must not be inferred from invitation/session expiry; any additional cleanup policy needs separate approval.
 
 This contract does not implement migrations, activation, blocking, or UI actions.

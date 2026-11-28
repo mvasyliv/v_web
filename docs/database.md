@@ -26,11 +26,11 @@ Startup creates missing parent directories, opens the database, and reports conn
 
 ## Schema migrations
 
-Run Alembic from the repository root. Online migrations reuse the application's SQLite engine settings, including foreign-key enforcement and explicit transactions. Revision `0001_client` creates the `client` table on an empty database. Alembic records applied revisions in `alembic_version`.
+Run Alembic from the repository root. Online migrations reuse the application's SQLite engine settings, including foreign-key enforcement and explicit transactions. Revision `0001_client` creates the `client` table on an empty database, and `0002_authentication` adds the `identity`, `auth_session`, and `auth_token` tables. Alembic records applied revisions in `alembic_version`.
 
 - `uv run --locked alembic current` shows the database's applied revision.
 - `uv run --locked alembic upgrade head --sql` previews the upgrade SQL from an empty database without opening a database file.
-- `uv run --locked alembic downgrade base` rolls back all revisions. **Rolling back `0001_client` drops the `client` table and all its rows.** Use a disposable database for rollback practice.
+- `uv run --locked alembic downgrade base` rolls back all revisions. **Rolling back `0002_authentication` drops the `identity`, `auth_session`, and `auth_token` tables with all their rows, including credentials and sessions; rolling back `0001_client` drops the `client` table and all its rows.** Use a disposable database for rollback practice.
 
 For future schema changes, update the models, then run `uv run --locked alembic revision --autogenerate -m "Describe the change"` against an up-to-date database. Review both directions: autogeneration does not detect every change to `CHECK` constraints or SQLite table options. Use `uv run --locked alembic check` to check for differences Alembic can detect after upgrading.
 
@@ -76,7 +76,7 @@ Table models live in the `src/v_web/models/` package. Import models from `v_web.
 
 - `v_web.models.base` sets a naming convention for indexes, unique, check, foreign-key, and primary-key constraints. Stable names are required for Alembic batch migrations on SQLite. Every model module must import `base` before declaring tables.
 - `v_web.models.types.UTCDateTime` stores timezone-aware datetimes as naive UTC values and returns them with `tzinfo=UTC`. It rejects naive datetimes. Use `utc_now()` for server-assigned timestamps.
-- Store enums with an explicit `sqlalchemy.Enum(..., native_enum=False, create_constraint=True, values_callable=...)` column type so the database stores the lowercase enum values and enforces them with a `CHECK` constraint. SQLModel's default enum mapping stores member names instead.
+- Store enums with `v_web.models.types.string_enum_type()`, which builds an explicit `sqlalchemy.Enum(..., native_enum=False, create_constraint=True, values_callable=...)` column type so the database stores the lowercase enum values and enforces them with a `CHECK` constraint. SQLModel's default enum mapping stores member names instead.
 - Table models skip Pydantic validation. Database constraints are a backstop; the [client schemas](client-schemas.md) and services must validate and normalize input first.
 
 Do not call `metadata.create_all()` in application code; use Alembic to create or change the schema.
@@ -99,7 +99,13 @@ Do not call `metadata.create_all()` in application code; use Alembic to create o
 
 SQLite's `lower()` and `trim()` handle only ASCII letters and spaces, so the email check is a partial backstop. The shared normalization function from the [email policy](client-email-policy.md) remains authoritative. Text length limits are enforced by the [client schemas](client-schemas.md#validation-rules), not by the table.
 
-The model assigns `created_at` and `updated_at` on creation; `updated_at` changes whenever SQLAlchemy emits an `UPDATE` for the row. Status transitions, session revocation, and lifecycle history are service responsibilities and are not enforced by the table alone. Credential, role, and identity fields are intentionally absent.
+The model assigns `created_at` and `updated_at` on creation; `updated_at` changes whenever SQLAlchemy emits an `UPDATE` for the row. Status transitions, session revocation, and lifecycle history are service responsibilities and are not enforced by the table alone. Credential, role, and identity fields are intentionally absent from `client`; they live in the separate `identity` table described below.
+
+### Authentication tables
+
+`v_web.models.Identity`, `AuthSession`, and `AuthToken` (tables `identity`, `auth_session`, and `auth_token`) store credentials, roles, login sessions, and single-use tokens. They are defined in the [authentication storage](auth-storage.md) contract, which also lists the rules that services must enforce beyond the database constraints. Like the `client` table, they use non-reused integer IDs, named constraints, and `UTCDateTime` columns, and are created only by Alembic.
+
+Key database-level guarantees: a client identity maps to exactly one Client through a unique `client_id` that blocks deleting the Client while it exists; at most one `owner` identity can exist; password hashes must be Argon2id strings; session and token digests must be 64-character lowercase hex values; and deleting an identity removes its sessions and tokens. Because Alembic does not compare `CHECK` constraints, `test/test_auth_models.py` verifies that the migrated constraints match the models.
 
 ## Local development checks
 

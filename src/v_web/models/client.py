@@ -2,11 +2,10 @@ from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import CheckConstraint
-from sqlalchemy import Enum as SAEnum
 from sqlmodel import Field, SQLModel
 
 from v_web.models import base as _base  # noqa: F401  # Applies naming conventions first.
-from v_web.models.types import UTCDateTime, utc_now
+from v_web.models.types import UTCDateTime, string_enum_type, utc_now
 
 
 class AccountStatus(StrEnum):
@@ -18,18 +17,6 @@ class AccountStatus(StrEnum):
 class CooperationStatus(StrEnum):
     ACTIVE = "active"
     ENDED = "ended"
-
-
-def _status_type(enum_class: type[StrEnum], name: str) -> SAEnum:
-    # Persist the lowercase enum values rather than member names.
-    return SAEnum(
-        enum_class,
-        name=name,
-        native_enum=False,
-        create_constraint=True,
-        validate_strings=True,
-        values_callable=lambda members: [member.value for member in members],
-    )
 
 
 class Client(SQLModel, table=True):
@@ -63,13 +50,13 @@ class Client(SQLModel, table=True):
     account_status: AccountStatus = Field(
         default=AccountStatus.PENDING_ACTIVATION,
         nullable=False,
-        sa_type=_status_type(AccountStatus, "account_status"),
+        sa_type=string_enum_type(AccountStatus, "account_status"),
         sa_column_kwargs={"server_default": AccountStatus.PENDING_ACTIVATION.value},
     )
     cooperation_status: CooperationStatus = Field(
         default=CooperationStatus.ACTIVE,
         nullable=False,
-        sa_type=_status_type(CooperationStatus, "cooperation_status"),
+        sa_type=string_enum_type(CooperationStatus, "cooperation_status"),
         sa_column_kwargs={"server_default": CooperationStatus.ACTIVE.value},
     )
     created_at: datetime = Field(
