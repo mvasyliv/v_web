@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "v-web"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "alembic>=1.20.1",
+    "email-validator>=2.4.0",
+    "fastapi",
+    "pydantic>=2.14.4",
+    "sqlalchemy>=2.1.9",
+    "sqlmodel>=0.0.50",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.16.2",
+    "pytest",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/v_web"]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
