@@ -57,7 +57,7 @@ class RecordingEmailSender:
 
     def link(self, index: int = -1) -> str:
         body = self.messages[index].get_content()
-        return next(line for line in body.splitlines() if "/register/verify?token=" in line)
+        return next(line for line in body.splitlines() if "?token=" in line)
 
     def token(self, index: int = -1) -> str:
         return self.link(index).split("token=", 1)[1]

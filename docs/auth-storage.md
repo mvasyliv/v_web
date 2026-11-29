@@ -1,6 +1,6 @@
 # Authentication storage
 
-Agreed on 2026-11-28. This document fixes where credentials, roles, verification evidence, login sessions, and one-time tokens are stored, and how an authenticated identity maps to a Client. The tables and migration `0002_authentication` are implemented in `v_web.models.auth`. Password hashing ([password hashing](password-hashing.md)) and the owner-creation command ([owner account](owner-account.md)) are implemented; login, registration, and the flows below are not implemented yet.
+Agreed on 2026-11-28. This document fixes where credentials, roles, verification evidence, login sessions, and one-time tokens are stored, and how an authenticated identity maps to a Client. The tables and migration `0002_authentication` are implemented in `v_web.models.auth`. Password hashing ([password hashing](password-hashing.md)), the owner-creation command ([owner account](owner-account.md)), self-registration with email verification ([self-registration](registration.md)), and the owner-created client invitation flow ([client invitations](client-invitations.md)) are implemented; login, sessions, and password recovery are not implemented yet.
 
 ## Approved decisions
 

@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from v_web import registration
+from v_web.invitation import InvitationRequest
 from v_web.models import (
     AccountStatus,
     AuthToken,
@@ -181,8 +182,49 @@ def test_registration_never_claims_an_owner_created_record(session: Session) -> 
     assert _tokens(session) == []
 
 
-def test_owner_created_record_with_unset_password_is_not_reissued(session: Session) -> None:
-    client = Client(name="Owner Made", email="alice@example.com")
+def test_unclaimed_owner_created_record_gets_an_invitation_not_a_verification(
+    session: Session,
+) -> None:
+    client = Client(name="Owner Made", email="alice@example.com", company="Their Co")
+    session.add(client)
+    session.flush()
+    session.add(Identity(role=IdentityRole.CLIENT, client_id=client.id))
+    session.commit()
+
+    request = register_client(session, _registration(), now=NOW)
+
+    assert isinstance(request, InvitationRequest)
+    assert request.email == "alice@example.com"
+    stored = _client(session)
+    assert (stored.name, stored.company) == ("Owner Made", "Their Co")
+    identity = _identity(session, stored)
+    assert identity.password_hash is None
+    assert identity.email_verified_at is None
+    [token] = _tokens(session)
+    assert token.purpose is AuthTokenPurpose.INVITATION
+    assert token.token_digest == digest_token(request.token)
+
+
+def test_ended_unclaimed_owner_created_record_is_not_invited(session: Session) -> None:
+    client = Client(
+        name="Owner Made",
+        email="alice@example.com",
+        cooperation_status=CooperationStatus.ENDED,
+        cooperation_ended_at=NOW,
+    )
+    session.add(client)
+    session.flush()
+    session.add(Identity(role=IdentityRole.CLIENT, client_id=client.id))
+    session.commit()
+
+    assert register_client(session, _registration(), now=NOW) is None
+    assert _tokens(session) == []
+
+
+def test_blocked_unclaimed_owner_created_record_is_not_invited(session: Session) -> None:
+    client = Client(
+        name="Owner Made", email="alice@example.com", account_status=AccountStatus.BLOCKED
+    )
     session.add(client)
     session.flush()
     session.add(Identity(role=IdentityRole.CLIENT, client_id=client.id))

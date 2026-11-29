@@ -35,7 +35,7 @@ Only the trailing line ending is removed, so spaces at either end belong to the 
 1. The database file exists and has the authentication tables; otherwise it points to the migration command.
 2. The email passes `normalize_email()` and the password passes the [password rules](password-hashing.md). The email is stored in canonical form.
 3. No owner exists yet.
-4. The email is not already used by a Client, because owner and Client emails must not overlap (see [Service responsibilities](auth-storage.md#service-responsibilities)). The reverse check belongs to client creation and email change.
+4. The email is not already used by a Client, because owner and Client emails must not overlap (see [Service responsibilities](auth-storage.md#service-responsibilities)). The reverse check is made by `v-web create-client` and `create_client_by_owner` ([client invitations](client-invitations.md#creation)); email change still has to do it.
 
 The owner identity has no Client record, `session_version` 1, and an Argon2id password hash.
 

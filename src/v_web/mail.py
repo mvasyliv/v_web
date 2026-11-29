@@ -3,6 +3,7 @@ import os
 import secrets
 import smtplib
 import ssl
+from collections.abc import Callable
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Protocol
@@ -99,17 +100,58 @@ def build_verification_message(settings: Settings, *, email: str, token: str) ->
     return message
 
 
-def send_verification_email(
-    sender: EmailSender, settings: Settings, *, email: str, token: str
+def build_invitation_message(settings: Settings, *, email: str, token: str) -> EmailMessage:
+    link = f"{settings.base_url}/invitation/accept?token={token}"
+    message = EmailMessage()
+    message["Subject"] = "Finish setting up your v_web account"
+    message["From"] = settings.email_from
+    message["To"] = email
+    body = (
+        "A v_web client account is waiting to be set up for this email address.\n\n"
+        "To finish, open the link below and choose your own password:\n\n"
+        f"{link}\n\n"
+        "The link expires 24 hours after it was sent and works only once. Opening "
+        "it does not change anything until you submit the form. Only the most "
+        "recent invitation works.\n\n"
+        "If you did not expect this message, ignore it; nothing will be activated.\n"
+    )
+    message.set_content(body, cte="7bit" if _fits_7bit(body) else None)
+    return message
+
+
+def _send_quietly(
+    sender: EmailSender, message_factory: Callable[[], EmailMessage], kind: str
 ) -> None:
-    """Send the verification link; delivery failures are logged without addresses or links.
+    """Send a message built by `message_factory`; delivery failures are logged anonymously.
 
     Only `OSError` (socket, TLS, file, and `smtplib.SMTPException` failures) and `ValueError`
     (a message that cannot be built or encoded) count as delivery failures. Other exceptions
     are programming errors and propagate so they are not hidden behind a one-line log entry.
     """
     try:
-        sender.send(build_verification_message(settings, email=email, token=token))
+        sender.send(message_factory())
     except (OSError, ValueError) as error:
         # Delivery problems must not fail the request or reveal whether an account exists.
-        logger.error("Verification email could not be sent (%s).", type(error).__name__)
+        logger.error("%s email could not be sent (%s).", kind, type(error).__name__)
+
+
+def send_verification_email(
+    sender: EmailSender, settings: Settings, *, email: str, token: str
+) -> None:
+    """Send the verification link; delivery failures are logged without addresses or links."""
+    _send_quietly(
+        sender,
+        lambda: build_verification_message(settings, email=email, token=token),
+        "Verification",
+    )
+
+
+def send_invitation_email(
+    sender: EmailSender, settings: Settings, *, email: str, token: str
+) -> None:
+    """Send the invitation link; delivery failures are logged without addresses or links."""
+    _send_quietly(
+        sender,
+        lambda: build_invitation_message(settings, email=email, token=token),
+        "Invitation",
+    )

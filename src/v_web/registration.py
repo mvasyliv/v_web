@@ -6,6 +6,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
+from v_web.invitation import InvitationRequest, is_unclaimed, issue_invitation
 from v_web.models import (
     AccountStatus,
     AuthToken,
@@ -46,15 +47,19 @@ class _RedeemableToken:
 
 def register_client(
     session: Session, registration: ClientRegistration, *, now: datetime | None = None
-) -> VerificationRequest | None:
-    """Start self-registration and return the verification to email, if one is due.
+) -> VerificationRequest | InvitationRequest | None:
+    """Start self-registration and return the message to email, if one is due.
 
     Every outcome looks the same to the caller's visitor, so the result must never
     be used to tell them whether the address was already known. `None` means that
     nothing is to be sent: the email belongs to the owner, to a Client that is not
-    an unverified self-registration, or to a registration that just won a race.
+    an unverified self-registration or an unclaimed owner-created record, or to a
+    registration that just won a race.
     A repeated registration of a still-unverified address keeps the stored
-    profile and password and only issues a fresh verification token.
+    profile and password and only issues a fresh verification token. A
+    registration for an unclaimed owner-created record issues a fresh invitation
+    instead: the submitted profile and password are ignored, so the requester
+    can neither overwrite the record nor choose its credentials.
     """
     moment = now or utc_now()
     # Hash before touching the database so no write lock is held meanwhile, and
@@ -102,20 +107,22 @@ def _create_pending_client(
 
 def _reissue_verification(
     session: Session, client: Client, now: datetime
-) -> VerificationRequest | None:
+) -> VerificationRequest | InvitationRequest | None:
     if (
         client.account_status is not AccountStatus.PENDING_ACTIVATION
         or client.cooperation_status is not CooperationStatus.ACTIVE
     ):
         return None
     identity = session.exec(select(Identity).where(Identity.client_id == client.id)).first()
-    if (
-        identity is None
-        or identity.id is None
-        or identity.password_hash is None
-        or identity.email_verified_at is not None
-    ):
-        # Owner-created records without a password are claimed through invitations.
+    if identity is None or identity.id is None or identity.email_verified_at is not None:
+        return None
+    if is_unclaimed(identity):
+        # An owner-created record is claimed only through its invitation, sent to the
+        # address on record. The submitted profile and password are discarded.
+        invitation = issue_invitation(session, identity.id, client.email, now)
+        session.commit()
+        return invitation
+    if identity.password_hash is None:
         return None
     request = _issue_token(session, identity.id, client.email, now)
     session.commit()

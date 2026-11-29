@@ -116,7 +116,7 @@ All six combinations are valid persisted states. Owner operations retain their s
 
 ## Remaining work
 
-Credential, role, and verification storage is defined in the [authentication storage](auth-storage.md) contract. Rate-limit settings and verified-email-change session handling remain separate tasks in [TASKS.md](../TASKS.md). Input validation rules are defined in the [client schemas](client-schemas.md). Automatic cleanup of never-activated records must not be inferred from invitation/session expiry; any additional cleanup policy needs separate approval.
+Credential, role, and verification storage is defined in the [authentication storage](auth-storage.md) contract. Invitation redemption activates a pending, unblocked account as described in [client invitations](client-invitations.md#redemption). Rate-limit settings and verified-email-change session handling remain separate tasks in [TASKS.md](../TASKS.md). Input validation rules are defined in the [client schemas](client-schemas.md). Automatic cleanup of never-activated records must not be inferred from invitation/session expiry; any additional cleanup policy needs separate approval.
 
 This contract does not implement migrations, activation, blocking, or UI actions.
 

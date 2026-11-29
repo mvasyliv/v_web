@@ -7,7 +7,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import ValidationError
 
 from v_web.database import SessionDep
-from v_web.mail import send_verification_email
+from v_web.invitation import InvitationRequest
+from v_web.mail import send_invitation_email, send_verification_email
 from v_web.passwords import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
 from v_web.registration import (
     InvalidVerificationError,
@@ -86,8 +87,14 @@ async def submit_registration(
 
     pending = await run_in_threadpool(register_client, session, registration)
     if pending is not None:
+        # Owner-created, unclaimed records receive an invitation instead of a verification.
+        send = (
+            send_invitation_email
+            if isinstance(pending, InvitationRequest)
+            else send_verification_email
+        )
         background_tasks.add_task(
-            send_verification_email,
+            send,
             sender,
             settings,
             email=pending.email,

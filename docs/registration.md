@@ -24,7 +24,8 @@ Login does not exist yet; verification does not sign the visitor in.
 | New address | Create the Client (`pending_activation`, cooperation `active`, self-registered), its client identity with the password hash, and one `email_verification` token. A verification email is sent. |
 | Address used by the owner | Nothing is created or sent; the response is still the neutral acknowledgment. |
 | Existing self-registered client that is still unverified, `pending_activation`, with active cooperation and a password hash | Revoke the earlier verification tokens and issue a new one. The name, company, and password hash are **not** changed. A new email is sent. |
-| Verified, active, blocked, or ended client; an owner-created client without credentials | Nothing changes and nothing is sent. Owner-created, unclaimed records are served by the invitation flow, which is not implemented yet. |
+| Verified, active, blocked, or ended client; an owner-created client without an identity; an unclaimed owner-created client that is blocked, ended, or not `pending_activation` | Nothing changes and nothing is sent. |
+| Owner-created client whose identity is unclaimed (no password, no verified email), `pending_activation`, with active cooperation | The submitted profile and password are discarded. The earlier invitations are revoked and a new invitation is sent to the record's address; see [client invitations](client-invitations.md#public-registration-of-an-unclaimed-address). |
 | Lost race for a new address (`client.email` unique violation) | Treated like an existing address. Other integrity errors are re-raised. |
 
 `verify_registration` checks the token shape, loads the token, identity, and client, ends its read transaction so no database lock is held while hashing, and verifies the password (against a placeholder hash when the token is unknown, for uniform timing). It then runs guarded updates in one transaction:
@@ -89,6 +90,6 @@ These belong to later tasks in [TASKS.md](../TASKS.md); none is implemented yet.
 
 - **Rate limits** for registration, resends, and verification attempts. Until then, repeated registrations can send mail to a victim's address, and a holder of a token can guess the registration password online.
 - **CSRF** for the pre-authentication forms (task 8).
-- **Invitation/claim flow** for owner-created clients, password recovery, login, and verified email changes.
+- **Invitation/claim flow:** implemented in [client invitations](client-invitations.md). Password recovery, login, and verified email changes are still missing.
 - **Status transition history.** The private event table does not exist yet, so activation writes no event.
 - **Request body size limits** are an infrastructure concern.

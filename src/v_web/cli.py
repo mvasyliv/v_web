@@ -1,17 +1,27 @@
 import argparse
 import getpass
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session
 
 from v_web.database import create_database_engine, get_database_path
 from v_web.email_address import InvalidEmailError
+from v_web.invitation import (
+    ClientInvitationError,
+    InvitationRequest,
+    create_client_by_owner,
+    reissue_invitation,
+)
+from v_web.mail import EmailSender, build_email_sender, build_invitation_message
 from v_web.owner import OwnerCreationError, create_owner
 from v_web.passwords import InvalidPasswordError
+from v_web.schemas import ClientCreate
+from v_web.settings import Settings, SettingsError, load_settings
 
 
 class CommandError(Exception):
@@ -39,6 +49,30 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Read the password from the first line of standard input instead of prompting.",
     )
+    client = commands.add_parser(
+        "create-client",
+        allow_abbrev=False,
+        help="Create a client and email the account invitation.",
+        description=(
+            "Create a client record as the site owner and email an invitation to its "
+            "address. The client chooses their own password through the invitation link; "
+            "no password is accepted here."
+        ),
+    )
+    client.add_argument("--name", required=True, help="Client name.")
+    client.add_argument("--email", required=True, help="Client email; the invitation goes here.")
+    client.add_argument("--phone", help="Optional phone number.")
+    client.add_argument("--company", help="Optional company name.")
+    resend = commands.add_parser(
+        "resend-invitation",
+        allow_abbrev=False,
+        help="Issue and email a new invitation to an unclaimed client.",
+        description=(
+            "Send a new invitation to a client who has not claimed the account yet. "
+            "Every earlier invitation stops working."
+        ),
+    )
+    resend.add_argument("--email", required=True, help="Email of the unclaimed client.")
     return parser
 
 
@@ -69,12 +103,12 @@ def _require_database() -> Path:
     return database_path
 
 
-def _create_owner(database_path: Path, email: str, password: SecretStr) -> str:
+@contextmanager
+def _database_session(database_path: Path) -> Iterator[Session]:
     engine = create_database_engine(database_path)
     try:
         with Session(engine) as session:
-            identity = create_owner(session, email=email, password=password)
-            return str(identity.email)
+            yield session
     except OperationalError as error:
         if "no such table" in str(error.orig):
             raise CommandError(
@@ -86,16 +120,108 @@ def _create_owner(database_path: Path, email: str, password: SecretStr) -> str:
         engine.dispose()
 
 
+def _create_owner(database_path: Path, email: str, password: SecretStr) -> str:
+    with _database_session(database_path) as session:
+        identity = create_owner(session, email=email, password=password)
+        return str(identity.email)
+
+
+def _prepare_delivery() -> tuple[Settings, EmailSender]:
+    # Resolved before any database write, so a bad configuration changes nothing.
+    try:
+        settings = load_settings()
+        return settings, build_email_sender(settings)
+    except SettingsError as error:
+        raise CommandError(str(error)) from None
+
+
+def _deliver_invitation(
+    settings: Settings, sender: EmailSender, request: InvitationRequest, *, retry: str
+) -> None:
+    try:
+        sender.send(build_invitation_message(settings, email=request.email, token=request.token))
+    except (OSError, ValueError) as error:
+        # The link is never printed: it is a credential, and the next issue revokes it.
+        raise CommandError(
+            f"The invitation email could not be sent ({type(error).__name__}). {retry}"
+        ) from None
+
+
+def _create_client(arguments: argparse.Namespace) -> str:
+    try:
+        data = ClientCreate.model_validate(
+            {
+                "name": arguments.name,
+                "email": arguments.email,
+                "phone": arguments.phone,
+                "company": arguments.company,
+            }
+        )
+    except ValidationError as error:
+        fields = sorted({str(item["loc"][0]) for item in error.errors() if item["loc"]})
+        raise CommandError(f"Invalid input for: {', '.join(fields) or 'the request'}.") from None
+    database_path = _require_database()
+    settings, sender = _prepare_delivery()
+    with _database_session(database_path) as session:
+        request = create_client_by_owner(session, data)
+    _deliver_invitation(
+        settings,
+        sender,
+        request,
+        retry=(
+            "The client was created; fix the delivery settings, then run "
+            f"'v-web resend-invitation --email {request.email}'."
+        ),
+    )
+    return (
+        f"Created the client {request.email} and sent the invitation "
+        f"(email backend: {settings.email_backend})."
+    )
+
+
+def _resend_invitation(arguments: argparse.Namespace) -> str:
+    database_path = _require_database()
+    settings, sender = _prepare_delivery()
+    with _database_session(database_path) as session:
+        request = reissue_invitation(session, arguments.email)
+    _deliver_invitation(
+        settings,
+        sender,
+        request,
+        retry="The new invitation was issued but not delivered; run the command again.",
+    )
+    return (
+        f"Sent a new invitation to {request.email}; earlier invitations no longer work "
+        f"(email backend: {settings.email_backend})."
+    )
+
+
+def _run_create_owner(arguments: argparse.Namespace) -> str:
+    database_path = _require_database()
+    password = _read_password(arguments.password_stdin)
+    email = _create_owner(database_path, arguments.email, password)
+    return f"Created the owner account for {email}."
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = build_parser().parse_args(argv)
     try:
-        database_path = _require_database()
-        password = _read_password(arguments.password_stdin)
-        email = _create_owner(database_path, arguments.email, password)
-    except (CommandError, OwnerCreationError, InvalidEmailError, InvalidPasswordError) as error:
+        if arguments.command == "create-owner":
+            message = _run_create_owner(arguments)
+        elif arguments.command == "create-client":
+            message = _create_client(arguments)
+        else:
+            message = _resend_invitation(arguments)
+    except (
+        CommandError,
+        OwnerCreationError,
+        ClientInvitationError,
+        InvalidEmailError,
+        InvalidPasswordError,
+    ) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
-    print(f"Created the owner account for {email}.")
+    print(message)
     return 0
 
 

@@ -11,7 +11,9 @@ from v_web.mail import (
     FileEmailSender,
     SmtpEmailSender,
     build_email_sender,
+    build_invitation_message,
     build_verification_message,
+    send_invitation_email,
     send_verification_email,
 )
 from v_web.settings import Settings
@@ -171,3 +173,29 @@ def test_programming_errors_are_not_swallowed() -> None:
 
     with pytest.raises(RuntimeError):
         send_verification_email(Broken(), _smtp_settings(), email="alice@example.com", token=TOKEN)
+
+
+def test_invitation_message_links_to_the_acceptance_page() -> None:
+    message = build_invitation_message(_smtp_settings(), email="alice@example.com", token=TOKEN)
+
+    assert message["To"] == "alice@example.com"
+    assert message["From"] == "no-reply@example.com"
+    body = message.get_content()
+    assert f"https://example.com/invitation/accept?token={TOKEN}" in body
+    assert "24 hours" in body
+    assert "password" in body
+
+
+def test_invitation_failures_are_logged_without_addresses_or_links(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class Failing:
+        def send(self, message: EmailMessage) -> None:
+            raise smtplib.SMTPRecipientsRefused({"alice@example.com": (550, b"no")})
+
+    with caplog.at_level(logging.DEBUG):
+        send_invitation_email(Failing(), _smtp_settings(), email="alice@example.com", token=TOKEN)
+
+    assert "Invitation email could not be sent (SMTPRecipientsRefused)" in caplog.text
+    assert "alice@example.com" not in caplog.text
+    assert TOKEN not in caplog.text

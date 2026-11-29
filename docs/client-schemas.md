@@ -1,6 +1,6 @@
 # Client request and response schemas
 
-Agreed on 2026-11-27. The schemas live in `v_web.schemas`; email normalization lives in `v_web.email_address`. No endpoints use them yet.
+Agreed on 2026-11-27. The schemas live in `v_web.schemas`; email normalization lives in `v_web.email_address`. `ClientRegistration` is used by the [registration endpoint](registration.md) and `ClientCreate` by the [owner-created client flow](client-invitations.md); no other endpoints use them yet.
 
 ## Schemas
 

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Choose your password - v_web{% endblock %}
+{% block heading %}Choose your password{% endblock %}
+{% block content %}
+  {% if error %}
+  <div role="alert">
+    <p>{{ error }}</p>
+  </div>
+  {% endif %}
+  <p>
+    Choose a password for your v_web account. Submitting this form also confirms
+    that this email address is yours.
+  </p>
+  <form method="post" action="/invitation/accept">
+    <input type="hidden" name="token" value="{{ token }}">
+    <p>
+      <label for="password">Password</label><br>
+      <input id="password" name="password" type="password" minlength="15" maxlength="128"
+             autocomplete="new-password" required>
+    </p>
+    <p>
+      <label for="password_confirmation">Repeat the password</label><br>
+      <input id="password_confirmation" name="password_confirmation" type="password"
+             minlength="15" maxlength="128" autocomplete="new-password" required>
+    </p>
+    <p>Use 15 to 128 characters. There are no other rules.</p>
+    <p><button type="submit">Save password</button></p>
+  </form>
+{% endblock %}
