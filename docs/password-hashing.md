@@ -1,6 +1,6 @@
 # Password hashing
 
-Agreed on 2026-11-28. This document fixes how passwords are checked and stored for the site owner and for clients. It is implemented in `v_web.passwords`; login and the registration, invitation, and recovery flows that call it are not implemented yet.
+Agreed on 2026-11-28. This document fixes how passwords are checked and stored for the site owner and for clients. Login, registration, owner creation, and invitation acceptance use `v_web.passwords`. Password recovery remains pending.
 
 ## Approved decisions
 

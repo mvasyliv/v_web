@@ -13,7 +13,7 @@ Implemented on 2026-11-28 under the approved [email policy](client-email-policy.
 | 5 | `POST /register/verify` | The visitor re-enters the registration password. On success the token is consumed, the email is marked verified, and a pending account becomes `active`; a blocked account stays blocked. The response is `303` to `/register/verified`. Every verification failure is one generic `400` page. |
 | 6 | `GET /register/verified` | Read-only confirmation. It does not say whether the account became `active`, so a block is not revealed. |
 
-Login does not exist yet; verification does not sign the visitor in.
+Verification does not sign the visitor in. After activation, sign in at `/login`.
 
 ## Service rules (`v_web.registration`)
 
@@ -89,6 +89,6 @@ These belong to later tasks in [TASKS.md](../TASKS.md); none is implemented yet.
 
 - **Rate limits** for registration, resends, and verification attempts. Until then, repeated registrations can send mail to a victim's address, and a holder of a token can guess the registration password online.
 - **CSRF** for the pre-authentication forms (task 8).
-- **Invitation/claim flow:** implemented in [client invitations](client-invitations.md). Password recovery, login, and verified email changes are still missing.
+- **Invitation/claim flow:** implemented in [client invitations](client-invitations.md). Password recovery and verified email changes are still missing.
 - **Status transition history.** The private event table does not exist yet, so activation writes no event.
 - **Request body size limits** are an infrastructure concern.

@@ -60,7 +60,7 @@ Reissuing does not change the profile, the account status (including a block), o
 | --- | --- | --- |
 | 1 | `GET /invitation/accept?token=...` | Shows the password form. It never reads the database or consumes the token, so link-following mail scanners cannot use the invitation up. A missing or malformed token shows the generic invalid page (400). |
 | 2 | `POST /invitation/accept` | Form fields `token`, `password`, and `password_confirmation`. Success redirects with 303 to `/invitation/complete`. |
-| 3 | `GET /invitation/complete` | Static confirmation. It does not sign the client in: login is a later task. |
+| 3 | `GET /invitation/complete` | Static confirmation. The client can now sign in at `/login`. |
 
 Rules for the pages:
 
@@ -94,4 +94,4 @@ These belong to later tasks in [TASKS.md](../TASKS.md); none is implemented yet.
 - **CSRF** for the pre-authentication forms, covered by the session-bound CSRF task.
 - **Owner pages** for creating, inviting, and viewing clients, behind owner login.
 - **Concurrent creation across tables.** The owner-versus-client email check is made before the insert because the database cannot enforce uniqueness across two tables; a simultaneous creation of the same address as owner and client is not prevented.
-- **Login and password recovery.** A claimed client cannot sign in until the login milestone is done.
+- **Password recovery** for claimed accounts.

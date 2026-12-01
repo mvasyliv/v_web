@@ -1,6 +1,6 @@
 # Client account and cooperation statuses
 
-Agreed on 2026-11-27. This contract fixes the status values, defaults, and guarded transitions for Client records. `v_web.models.client` implements the enums and [database value constraints](database.md#client-table). Both creation paths enforce the defaults and activation rules; login, owner blocking/unblocking, and cooperation transitions remain separate tasks.
+Agreed on 2026-11-27. This contract fixes the status values, defaults, and guarded transitions for Client records. `v_web.models.client` implements the enums and [database value constraints](database.md#client-table). Both creation paths enforce the defaults and activation rules. Login and protected requests check current eligibility; owner blocking/unblocking and cooperation transitions remain separate tasks.
 
 ## Independent enum types
 

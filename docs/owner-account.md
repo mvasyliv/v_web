@@ -1,6 +1,6 @@
 # Owner account
 
-Agreed on 2026-11-28. This document fixes how the single site-owner account is created. It is implemented in `v_web.owner` and the `v-web` command in `v_web.cli`. Owner login, password change, and recovery are not implemented yet.
+Agreed on 2026-11-28. This document fixes how the single site-owner account is created. It is implemented in `v_web.owner` and the `v-web` command in `v_web.cli`. After creation the owner can [sign in](frontend-auth-policy.md#using-login-and-logout).
 
 ## Approved decisions
 
@@ -41,6 +41,5 @@ The owner identity has no Client record, `session_version` 1, and an Argon2id pa
 
 ## Not covered
 
-- Owner login, logout, and sessions: separate tasks under [TASKS.md](../TASKS.md).
 - Changing or recovering the owner password, and replacing the owner. No supported command exists yet; a lost owner password needs a product decision before launch.
 - Protecting the operator shell and the database file. Anyone who can run the command or edit the database can create or alter the owner.

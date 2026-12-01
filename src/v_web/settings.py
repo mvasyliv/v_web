@@ -33,9 +33,14 @@ class Settings:
     smtp_username: str | None = None
     smtp_password: str | None = field(default=None, repr=False)
     smtp_security: str = "starttls"
+    allow_local_http_cookie: bool = False
 
     def __post_init__(self) -> None:
         _validate_base_url(self.base_url)
+        if self.allow_local_http_cookie and not (
+            is_loopback_url(self.base_url) and urlsplit(self.base_url).scheme == "http"
+        ):
+            raise SettingsError("Insecure cookies require a local HTTP base URL.")
         if self.email_backend not in _EMAIL_BACKENDS:
             raise SettingsError("V_WEB_EMAIL_BACKEND must be 'file' or 'smtp'.")
         if not _is_plain_address(self.email_from):
@@ -111,8 +116,12 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
     if not 0 < port < 65536:
         raise SettingsError("V_WEB_SMTP_PORT must be between 1 and 65535.")
     base_url = source.get("V_WEB_BASE_URL", DEFAULT_BASE_URL).strip().rstrip("/")
+    local_cookie = source.get("V_WEB_ALLOW_LOCAL_HTTP_COOKIE", "0")
+    if local_cookie not in {"0", "1"}:
+        raise SettingsError("V_WEB_ALLOW_LOCAL_HTTP_COOKIE must be 0 or 1.")
     return Settings(
         base_url=base_url,
+        allow_local_http_cookie=local_cookie == "1",
         email_backend=source.get("V_WEB_EMAIL_BACKEND", "file").strip().lower(),
         email_from=source.get("V_WEB_EMAIL_FROM", DEFAULT_EMAIL_FROM).strip(),
         outbox_dir=Path(source.get("V_WEB_OUTBOX_DIR", DEFAULT_OUTBOX_DIR)).expanduser(),

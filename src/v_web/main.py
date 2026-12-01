@@ -11,6 +11,7 @@ from v_web.settings import Settings, load_settings
 from v_web.web.invitation import router as invitation_router
 from v_web.web.registration import router as registration_router
 from v_web.web.security import request_validation_error_handler
+from v_web.web.sessions import router as session_router
 
 
 def read_root() -> dict[str, str]:
@@ -50,6 +51,7 @@ def create_app(
     application.add_api_route("/", read_root, methods=["GET"])
     application.include_router(registration_router)
     application.include_router(invitation_router)
+    application.include_router(session_router)
     return application
 
 

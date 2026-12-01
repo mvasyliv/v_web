@@ -46,7 +46,7 @@ The checklist below tracks the planned work. Resolve the product decisions first
 - [x] Implement self-registration with input validation, email ownership verification, and duplicate-email handling; never echo submitted passwords or raw validation input in error responses. See [self-registration](docs/registration.md).
 - [x] Implement owner-created client records with a secure invitation or account-claim flow so clients choose their own passwords. See [client invitations](docs/client-invitations.md). Done as a service layer, operator commands (`v-web create-client`, `v-web resend-invitation`), and public acceptance pages; owner HTTP pages wait for owner login.
 - [x] Enforce the approved defaults for both creation paths and guarded activation after email verification and client password setup. See the [shared activation guard](docs/client-status-policy.md#implementation-notes).
-- [ ] Implement login/logout with database-backed opaque sessions, secure cookies, token rotation, a 12-hour absolute limit, a 30-minute idle timeout, and revocation enforcement.
+- [x] Implement login/logout with database-backed opaque sessions, secure cookies, token rotation, a 12-hour absolute limit, a 30-minute idle timeout, and revocation enforcement. See [using login and logout](docs/frontend-auth-policy.md#using-login-and-logout).
 - [ ] Implement owner-only account blocking/unblocking, recomputing readiness on unblock and preserving cooperation state while revoking access as required.
 - [ ] Add session-bound CSRF protection to state-changing forms and cookie-authenticated APIs, including pre-authentication forms; keep GET requests free of account/business mutations.
 - [ ] Implement password recovery with expiring, single-use tokens and rate limits for authentication and email-sending endpoints; successful reset must revoke all sessions and require a fresh login.
@@ -77,7 +77,7 @@ The checklist below tracks the planned work. Resolve the product decisions first
 ### 6. Connect the website pages
 
 - [ ] Add Jinja2 and form-handling dependencies; set up shared templates and local static assets inside the application package, with package-relative resource paths. Partly done: `jinja2`, `python-multipart`, and a shared `base.html` template exist; local static assets and styling remain.
-- [ ] Add registration, invitation acceptance, email verification, login, logout, and password-recovery pages. Partly done: the registration, email-verification, and invitation-acceptance pages exist; the other pages remain.
+- [ ] Add registration, invitation acceptance, email verification, login, logout, and password-recovery pages. Partly done: only the password-recovery pages remain.
 - [ ] Add private client pages for editing a profile, submitting an order, cancelling a new order, and viewing order history.
 - [ ] Add private owner pages for registering clients, editing client information, blocking/unblocking accounts, ending/restoring cooperation, and managing orders.
 - [ ] Verify the complete client and owner flows through the website, including denied access to another client's data.

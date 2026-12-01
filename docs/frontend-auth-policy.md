@@ -100,4 +100,12 @@ Apply the approved [cooperation lifecycle policy](client-cooperation-policy.md).
 
 Exact rate-limit settings and session handling for verified email changes still require definition in [TASKS.md](../TASKS.md). The credential, role, session, and one-time-token tables are defined in the [authentication storage](auth-storage.md) contract and created by migration `0002_authentication`. Client input validation, including password length, is defined in the [client schemas](client-schemas.md). Client status values and registration defaults are approved in the [status policy](client-status-policy.md); implementation must preserve these and the approved field/lifecycle contracts.
 
-Argon2id hashing is implemented ([password hashing](password-hashing.md)), and the single owner is created by an operator command ([owner account](owner-account.md)). Jinja2 and `python-multipart` are declared, with a shared base template and the registration, verification, and invitation-acceptance pages described in [self-registration](registration.md) and [client invitations](client-invitations.md). Those pre-authentication forms are not protected by CSRF tokens yet, because the session-bound CSRF task covers them later. Login and session logic, CSRF enforcement, the remaining pages, and verification of the behavior above are still pending.
+Session-bound CSRF protection (including login and logout) and rate limits are separate pending tasks. Do not expose the authentication forms to public traffic before those controls are in place.
+
+## Using login and logout
+
+Open `/login` after [creating the owner](owner-account.md), [verifying registration](registration.md), or [accepting an invitation](client-invitations.md). A successful POST redirects to `/account`, a private page with a sign-out form. Loading `/login` or the public home page does not keep a session alive. Submitting `/logout` revokes only the current session and redirects to `/login`. Authentication store failures return HTTP 503, not a successful login or logout.
+
+The `v_web_session` cookie is secure by default. Use HTTPS, or for **local HTTP development only**, set `V_WEB_ALLOW_LOCAL_HTTP_COOKIE=1` with a loopback HTTP `V_WEB_BASE_URL` and bind the server to loopback. The default is `0`; request headers do not determine the cookie flags.
+
+In `v_web.sessions`, `authenticate_activity` validates the cookie and resolves the server-side identity. Call it inside the same transaction as any protected operation; roll back the transaction on permission denial so the request does not count as activity. Future block and completed-reset operations must call `revoke_all` in the transaction that changes the account or password.
