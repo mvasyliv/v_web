@@ -8,7 +8,6 @@ from sqlmodel import Session, col, select
 
 from v_web.email_address import normalize_email
 from v_web.models import (
-    AccountStatus,
     AuthToken,
     AuthTokenPurpose,
     Client,
@@ -16,6 +15,7 @@ from v_web.models import (
     IdentityRole,
 )
 from v_web.models.types import utc_now
+from v_web.onboarding import add_pending_client, finish_client_activation
 from v_web.passwords import hash_password
 from v_web.schemas import ClientCreate
 from v_web.tokens import digest_token, generate_token, is_well_formed_token
@@ -83,16 +83,9 @@ def create_client_by_owner(
 def _create_pending_client(
     session: Session, data: ClientCreate, now: datetime
 ) -> InvitationRequest:
-    client = Client(name=data.name, email=data.email, phone=data.phone, company=data.company)
-    session.add(client)
     try:
-        session.flush()
-        assert client.id is not None
-        identity = Identity(role=IdentityRole.CLIENT, client_id=client.id)
-        session.add(identity)
-        session.flush()
-        assert identity.id is not None
-        request = issue_invitation(session, identity.id, data.email, now)
+        identity_id = add_pending_client(session, data, password_hash=None)
+        request = issue_invitation(session, identity_id, data.email, now)
         session.commit()
     except IntegrityError as error:
         session.rollback()
@@ -193,7 +186,7 @@ def accept_invitation(
     if stored is None:
         raise InvalidInvitationError
     password_hash = hash_password(password)
-    _redeem(session, stored, password_hash, moment)
+    _redeem(session, stored, password_hash, now or utc_now())
 
 
 def _find_redeemable(
@@ -237,6 +230,9 @@ def _redeem(
             update(AuthToken)
             .where(
                 col(AuthToken.id) == stored.token_id,
+                col(AuthToken.purpose) == AuthTokenPurpose.INVITATION,
+                col(AuthToken.identity_id) == stored.identity_id,
+                col(AuthToken.email) == stored.email,
                 col(AuthToken.consumed_at).is_(None),
                 col(AuthToken.revoked_at).is_(None),
                 col(AuthToken.expires_at) > now,
@@ -248,28 +244,22 @@ def _redeem(
             update(Identity)
             .where(
                 col(Identity.id) == stored.identity_id,
+                col(Identity.client_id) == stored.client_id,
                 col(Identity.role) == IdentityRole.CLIENT,
                 col(Identity.password_hash).is_(None),
                 col(Identity.email_verified_at).is_(None),
             )
             .values(password_hash=password_hash, email_verified_at=now)
         )
-        email_still_current = session.exec(
-            select(col(Client.id)).where(
-                Client.id == stored.client_id, Client.email == stored.email
-            )
-        ).first()
-        if consumed.rowcount != 1 or claimed.rowcount != 1 or email_still_current is None:
+        if consumed.rowcount != 1 or claimed.rowcount != 1:
             raise InvalidInvitationError
-        # Activation never overrides a block imposed by the owner in the meantime.
-        session.exec(
-            update(Client)
-            .where(
-                col(Client.id) == stored.client_id,
-                col(Client.account_status) == AccountStatus.PENDING_ACTIVATION,
-            )
-            .values(account_status=AccountStatus.ACTIVE)
-        )
+        if not finish_client_activation(
+            session,
+            client_id=stored.client_id,
+            identity_id=stored.identity_id,
+            verified_email=stored.email,
+        ):
+            raise InvalidInvitationError
         session.commit()
     except BaseException:
         session.rollback()

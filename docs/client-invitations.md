@@ -76,9 +76,8 @@ Rules for the pages:
 2. End the read transaction, then hash the password with `v_web.passwords.hash_password`, so no database lock is held while Argon2 runs. An invalid password raises `InvalidPasswordError` and consumes nothing. Unknown tokens skip hashing.
 3. In one transaction with guarded updates and row-count checks:
    - consume the token only where it is still unconsumed, unrevoked, and unexpired;
-   - set `password_hash` and `email_verified_at` only where both are still `NULL`;
-   - confirm the Client email still matches the bound email;
-   - move the account from `pending_activation` to `active`, and only from that status.
+   - set `password_hash` and `email_verified_at` only on the same client identity, still linked to the same Client, where both are still `NULL`;
+   - apply the [shared activation guard](client-status-policy.md#implementation-notes) against the current Client email, account status, and identity readiness.
 4. Commit. Any failed guard rolls everything back and raises `InvalidInvitationError`.
 
 Two concurrent redemptions therefore succeed at most once, and a concurrent reissue, claim, or email change is never overwritten. The Client keeps its ID, profile, and order references. Redemption never changes cooperation status, never grants owner privileges, and never removes an owner-imposed block (a blocked account stays blocked, but the password and verification are recorded). This also serves ended cooperation: the account can be claimed, and access afterwards follows the [cooperation policy](client-cooperation-policy.md).

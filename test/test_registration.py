@@ -64,6 +64,7 @@ def test_registration_creates_pending_client_identity_and_token(session: Session
     assert client.company == "Acme"
     assert client.account_status is AccountStatus.PENDING_ACTIVATION
     assert client.cooperation_status is CooperationStatus.ACTIVE
+    assert client.cooperation_ended_at is None
     assert identity.role is IdentityRole.CLIENT
     assert identity.email is None
     assert identity.email_verified_at is None
@@ -312,19 +313,29 @@ def test_token_is_single_use(session: Session) -> None:
         verify_registration(session, request.token, PASSWORD, now=NOW)
 
 
-def test_verification_never_removes_an_owner_block(session: Session) -> None:
+def test_verification_never_removes_an_owner_block(
+    session: Session, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
     request = register_client(session, _registration(), now=NOW)
     assert request is not None
-    client = _client(session)
-    client.account_status = AccountStatus.BLOCKED
-    session.add(client)
-    session.commit()
+    real_verify = registration.verify_password
 
+    def block_during_verification(password: str, password_hash: str | None) -> bool:
+        with Session(engine) as other:
+            client = _client(other)
+            client.account_status = AccountStatus.BLOCKED
+            client.updated_at = NOW
+            other.commit()
+        return real_verify(password, password_hash)
+
+    monkeypatch.setattr(registration, "verify_password", block_during_verification)
     verify_registration(session, request.token, PASSWORD, now=NOW)
 
     client = _client(session)
     assert client.account_status is AccountStatus.BLOCKED
+    assert client.updated_at == NOW
     assert _identity(session, client).email_verified_at == NOW
+    assert _tokens(session)[0].consumed_at == NOW
 
 
 def test_activation_leaves_ended_cooperation_unchanged(session: Session) -> None:

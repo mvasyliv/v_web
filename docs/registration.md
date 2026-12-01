@@ -10,7 +10,7 @@ Implemented on 2026-11-28 under the approved [email policy](client-email-policy.
 | 2 | `POST /register` | Validates the whole form with `ClientRegistration`, calls `register_client`, and always answers `303` to `/register/check-email` for well-formed input. |
 | 3 | `GET /register/check-email` | Neutral page: "if the address can be registered, a message will be sent". It never claims that an account exists or that mail was delivered. |
 | 4 | `GET /register/verify?token=...` | Shows a confirmation form. Opening the link never consumes the token or changes data, so mail scanners cannot redeem it. A malformed token renders a generic error page with `400`. |
-| 5 | `POST /register/verify` | The visitor re-enters the registration password. On success the token is consumed, the email is marked verified, and the client becomes `active`; the response is `303` to `/register/verified`. Every failure is one generic `400` page. |
+| 5 | `POST /register/verify` | The visitor re-enters the registration password. On success the token is consumed, the email is marked verified, and a pending account becomes `active`; a blocked account stays blocked. The response is `303` to `/register/verified`. Every verification failure is one generic `400` page. |
 | 6 | `GET /register/verified` | Read-only confirmation. It does not say whether the account became `active`, so a block is not revealed. |
 
 Login does not exist yet; verification does not sign the visitor in.
@@ -31,9 +31,8 @@ Login does not exist yet; verification does not sign the visitor in.
 `verify_registration` checks the token shape, loads the token, identity, and client, ends its read transaction so no database lock is held while hashing, and verifies the password (against a placeholder hash when the token is unknown, for uniform timing). It then runs guarded updates in one transaction:
 
 1. Consume the token only while it is unconsumed, unrevoked, and before `expires_at` (checking the row count).
-2. Set `email_verified_at` only for an unverified client identity whose `password_hash` is still the value that was verified.
-3. Confirm that `Client.email` still equals the token's bound email.
-4. Move the client to `active` only if the status is still `pending_activation`.
+2. Set `email_verified_at` only for the same unverified client identity, still linked to the same Client, whose `password_hash` is still the value that was verified.
+3. Apply the [shared activation guard](client-status-policy.md#implementation-notes) against the current Client email, account status, and identity readiness.
 
 Any failure rolls back everything and raises one generic `InvalidVerificationError`. A blocked client gets `email_verified_at` but stays `blocked`; cooperation is never changed.
 

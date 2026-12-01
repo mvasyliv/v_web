@@ -1,6 +1,6 @@
 # Client account and cooperation statuses
 
-Agreed on 2026-11-27. This contract fixes the status values, defaults, and guarded transitions for Client records. The runtime enums and database value constraints are implemented in `v_web.models.client` (see the [database documentation](database.md#client-table)); transition and endpoint enforcement remain implementation tasks.
+Agreed on 2026-11-27. This contract fixes the status values, defaults, and guarded transitions for Client records. `v_web.models.client` implements the enums and [database value constraints](database.md#client-table). Both creation paths enforce the defaults and activation rules; login, owner blocking/unblocking, and cooperation transitions remain separate tasks.
 
 ## Independent enum types
 
@@ -118,8 +118,8 @@ All six combinations are valid persisted states. Owner operations retain their s
 
 Credential, role, and verification storage is defined in the [authentication storage](auth-storage.md) contract. Invitation redemption activates a pending, unblocked account as described in [client invitations](client-invitations.md#redemption). Rate-limit settings and verified-email-change session handling remain separate tasks in [TASKS.md](../TASKS.md). Input validation rules are defined in the [client schemas](client-schemas.md). Automatic cleanup of never-activated records must not be inferred from invitation/session expiry; any additional cleanup policy needs separate approval.
 
-This contract does not implement migrations, activation, blocking, or UI actions.
-
 ## Implementation notes
 
-Activation after email verification is implemented in [self-registration](registration.md). The private status-transition event table does not exist yet, so that activation does not write an event; the history task must add it.
+[Self-registration](registration.md) and [invitation acceptance](client-invitations.md#redemption) use `v_web.onboarding` in the token redemption transaction. A conditional `UPDATE` activates only a pending Client whose current email matches the token and whose linked client identity has both verification evidence and a password hash. A ready but blocked Client can complete onboarding without a Client update. Any other failed guard rolls back token consumption and identity changes.
+
+Neither flow creates a session. The private transition event is deferred to the history task; activation does not write an event yet.

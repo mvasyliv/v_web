@@ -17,6 +17,7 @@ from v_web.models import (
     IdentityRole,
 )
 from v_web.models.types import utc_now
+from v_web.onboarding import add_pending_client, finish_client_activation
 from v_web.passwords import hash_password, verify_password
 from v_web.schemas import ClientRegistration
 from v_web.tokens import digest_token, generate_token, is_well_formed_token
@@ -78,23 +79,9 @@ def register_client(
 def _create_pending_client(
     session: Session, registration: ClientRegistration, password_hash: str, now: datetime
 ) -> VerificationRequest | None:
-    client = Client(
-        name=registration.name,
-        email=registration.email,
-        phone=registration.phone,
-        company=registration.company,
-    )
-    session.add(client)
     try:
-        session.flush()
-        assert client.id is not None
-        identity = Identity(
-            role=IdentityRole.CLIENT, client_id=client.id, password_hash=password_hash
-        )
-        session.add(identity)
-        session.flush()
-        assert identity.id is not None
-        request = _issue_token(session, identity.id, registration.email, now)
+        identity_id = add_pending_client(session, registration, password_hash=password_hash)
+        request = _issue_token(session, identity_id, registration.email, now)
         session.commit()
     except IntegrityError as error:
         session.rollback()
@@ -175,7 +162,7 @@ def verify_registration(
     # A missing record is verified against a placeholder to keep timing uniform.
     if not verify_password(password, stored.password_hash if stored else None) or not stored:
         raise InvalidVerificationError
-    _redeem(session, stored, moment)
+    _redeem(session, stored, now or utc_now())
 
 
 def _find_redeemable(session: Session, token: str, now: datetime) -> _RedeemableToken | None:
@@ -218,6 +205,9 @@ def _redeem(session: Session, stored: _RedeemableToken, now: datetime) -> None:
             update(AuthToken)
             .where(
                 col(AuthToken.id) == stored.token_id,
+                col(AuthToken.purpose) == AuthTokenPurpose.EMAIL_VERIFICATION,
+                col(AuthToken.identity_id) == stored.identity_id,
+                col(AuthToken.email) == stored.email,
                 col(AuthToken.consumed_at).is_(None),
                 col(AuthToken.revoked_at).is_(None),
                 col(AuthToken.expires_at) > now,
@@ -230,28 +220,22 @@ def _redeem(session: Session, stored: _RedeemableToken, now: datetime) -> None:
             update(Identity)
             .where(
                 col(Identity.id) == stored.identity_id,
+                col(Identity.client_id) == stored.client_id,
                 col(Identity.role) == IdentityRole.CLIENT,
                 col(Identity.email_verified_at).is_(None),
                 col(Identity.password_hash) == stored.password_hash,
             )
             .values(email_verified_at=now)
         )
-        email_still_current = session.exec(
-            select(col(Client.id)).where(
-                Client.id == stored.client_id, Client.email == stored.email
-            )
-        ).first()
-        if consumed.rowcount != 1 or verified.rowcount != 1 or email_still_current is None:
+        if consumed.rowcount != 1 or verified.rowcount != 1:
             raise InvalidVerificationError
-        # Activation never overrides a block imposed by the owner in the meantime.
-        session.exec(
-            update(Client)
-            .where(
-                col(Client.id) == stored.client_id,
-                col(Client.account_status) == AccountStatus.PENDING_ACTIVATION,
-            )
-            .values(account_status=AccountStatus.ACTIVE)
-        )
+        if not finish_client_activation(
+            session,
+            client_id=stored.client_id,
+            identity_id=stored.identity_id,
+            verified_email=stored.email,
+        ):
+            raise InvalidVerificationError
         session.commit()
     except BaseException:
         session.rollback()

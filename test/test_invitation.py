@@ -60,6 +60,7 @@ def test_creation_stores_a_pending_client_without_credentials(session: Session) 
     assert (client.name, client.company) == ("Alice", "Acme")
     assert client.account_status is AccountStatus.PENDING_ACTIVATION
     assert client.cooperation_status is CooperationStatus.ACTIVE
+    assert client.cooperation_ended_at is None
     identity = _identity(session, client)
     assert identity.role is IdentityRole.CLIENT
     assert identity.password_hash is None
@@ -279,17 +280,29 @@ def test_a_self_registered_account_cannot_be_reissued(session: Session) -> None:
         reissue_invitation(session, "alice@example.com", now=NOW)
 
 
-def test_accepting_never_removes_a_block(session: Session) -> None:
+def test_accepting_never_removes_a_block(
+    session: Session, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
     request = create_client_by_owner(session, _data(), now=NOW)
-    client = _client(session)
-    client.account_status = AccountStatus.BLOCKED
-    session.add(client)
-    session.commit()
 
+    def block_during_hash(password: str) -> str:
+        with Session(engine) as other:
+            client = _client(other)
+            client.account_status = AccountStatus.BLOCKED
+            client.updated_at = NOW
+            other.commit()
+        return hash_password(password)
+
+    monkeypatch.setattr(invitation, "hash_password", block_during_hash)
     accept_invitation(session, request.token, PASSWORD, now=NOW)
 
-    assert _client(session).account_status is AccountStatus.BLOCKED
-    assert _identity(session, _client(session)).password_hash is not None
+    client = _client(session)
+    assert client.account_status is AccountStatus.BLOCKED
+    assert client.updated_at == NOW
+    identity = _identity(session, client)
+    assert identity.password_hash is not None
+    assert identity.email_verified_at == NOW
+    assert _tokens(session)[0].consumed_at == NOW
 
 
 def test_accepting_never_changes_cooperation(session: Session) -> None:
