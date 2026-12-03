@@ -13,6 +13,7 @@
   </div>
   {% endif %}
   <form method="post" action="/register">
+    <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/register') }}">
     <p>
       <label for="name">Name</label><br>
       <input id="name" name="name" type="text" maxlength="100" autocomplete="name" required>

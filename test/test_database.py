@@ -11,11 +11,19 @@ from sqlmodel import Session
 
 from v_web.database import SessionDep, create_database_engine, get_database_path
 from v_web.main import create_app
+from v_web.settings import Settings
+import hmac
 
 
 @pytest.fixture
 def application() -> FastAPI:
-    return create_app()
+    return create_app(
+        settings=Settings(
+            base_url="http://localhost:8000",
+            email_backend="file",
+            allow_local_http_cookie=True,
+        )
+    )
 
 
 def test_default_database_path(
@@ -141,12 +149,20 @@ def test_session_transaction_cleanup(application: FastAPI, outcome: str) -> None
         assert isinstance(database_engine, Engine)
         with database_engine.begin() as connection:
             connection.exec_driver_sql("CREATE TABLE probe (id INTEGER PRIMARY KEY)")
+        client.get("/login")
+        seed = client.cookies["v_web_local_csrf"]
+        csrf = hmac.digest(
+            seed.encode("ascii"),
+            b"csrf:v1:anonymous:POST:/_test/write",
+            "sha256",
+        ).hex()
+        headers = {"X-CSRF-Token": csrf}
 
         if outcome == "error":
             with pytest.raises(RuntimeError, match="Expected request failure"):
-                client.post("/_test/write")
+                client.post("/_test/write", headers=headers)
         else:
-            response = client.post("/_test/write")
+            response = client.post("/_test/write", headers=headers)
             assert response.status_code == 200
             assert response.json() == {"handled": True}
 

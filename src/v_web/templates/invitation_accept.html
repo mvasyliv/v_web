@@ -12,6 +12,7 @@
     that this email address is yours.
   </p>
   <form method="post" action="/invitation/accept">
+    <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/invitation/accept') }}">
     <input type="hidden" name="token" value="{{ token }}">
     <p>
       <label for="password">Password</label><br>

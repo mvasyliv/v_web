@@ -42,6 +42,8 @@ _GENERAL_MESSAGE = "The form could not be processed. Reload the page and try aga
 def _form_fields(form: FormData) -> dict[str, Any] | None:
     fields: dict[str, Any] = {}
     for key, value in form.multi_items():
+        if key == "csrf_token":
+            continue
         if key in fields:
             return None
         fields[key] = value

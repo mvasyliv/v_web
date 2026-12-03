@@ -520,7 +520,7 @@ def test_token_model_round_trip(session: Session, engine: Engine) -> None:
         purpose=AuthTokenPurpose.INVITATION,
         email="alice@example.com",
         token_digest=DIGEST,
-        expires_at=NOW + timedelta(hours=24),
+        expires_at=datetime.now(UTC) + timedelta(hours=24),
     )
     session.add(token)
     session.commit()

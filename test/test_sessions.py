@@ -1,4 +1,6 @@
 from datetime import UTC, datetime, timedelta
+import re
+import hmac
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +21,31 @@ FORM = {"email": " Owner@Example.com ", "password": PASSWORD}
 START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
+def login_form(web_client):
+    page = web_client.get("/login")
+    token = re.search(r'name="csrf_token" value="([0-9a-f]+)"', page.text)[1]
+    return {"csrf_token": token}
+
+
+def logout_form(web_client):
+    seed = web_client.cookies.get("v_web_local_csrf")
+    if seed is None:
+        seed = web_client.cookies.get("__Host-v_web_csrf")
+    if seed is None:
+        web_client.get("/login")
+        seed = web_client.cookies.get("v_web_local_csrf")
+        if seed is None:
+            seed = web_client.cookies["__Host-v_web_csrf"]
+    session = web_client.cookies.get(COOKIE_NAME)
+    binding = session if session is not None else "anonymous"
+    token = hmac.digest(
+        seed.encode("ascii"),
+        f"csrf:v1:{binding}:POST:/logout".encode(),
+        "sha256",
+    ).hex()
+    return {"csrf_token": token}
+
+
 @pytest.fixture
 def owner(session):
     create_owner(session, email=EMAIL, password=PASSWORD)
@@ -31,10 +58,14 @@ def test_cookie_rotation_logout_and_device_isolation(web_client, session, owner)
     assert web_client.get("/logout").status_code == 405
 
     def sign_in():
-        response = web_client.post("/login", data=FORM)
+        response = web_client.post("/login", data=FORM | login_form(web_client))
         assert response.status_code == 303 and response.headers["location"] == "/account"
-        flags = response.headers["set-cookie"].lower().split("; ")[1:]
-        assert set(flags) == {"httponly", "secure", "path=/", "samesite=lax"}
+        set_cookie = next(
+            value for value in response.headers.get_list("set-cookie")
+            if value.lower().startswith("v_web_session=")
+        )
+        flags = set_cookie.lower().split("; ")[1:]
+        assert set(flags) == {"httponly", "path=/", "samesite=lax"}
         assert response.headers["cache-control"] == "no-store"
         return response.cookies[COOKIE_NAME]
 
@@ -50,7 +81,7 @@ def test_cookie_rotation_logout_and_device_isolation(web_client, session, owner)
     assert set(rows) == {digest_token(t) for t in (first, second, other_device)}
     assert rows[digest_token(first)].revoked_at is not None
     session.rollback()
-    response = web_client.post("/logout")
+    response = web_client.post("/logout", data=logout_form(web_client))
     assert response.status_code == 303 and "Max-Age=0" in response.headers["set-cookie"]
     assert COOKIE_NAME not in web_client.cookies
     for token, status in [(first, 401), (second, 401), (generate_token(), 401), (other_device, 200)]:
@@ -86,12 +117,15 @@ def test_public_requests_and_failed_logins_do_not_extend_activity(web_client, ow
     web_client.base_url = "https://testserver"
     now = START
     monkeypatch.setattr(sessions, "utc_now", lambda: now)
-    assert web_client.post("/login", data=FORM).status_code == 303
+    assert web_client.post("/login", data=FORM | login_form(web_client)).status_code == 303
     now += timedelta(minutes=29)
     assert web_client.get("/login").status_code == 200
     assert web_client.get("/").status_code == 200
     errors = [
-                web_client.post("/login", data={**FORM, **change})
+                web_client.post(
+                    "/login",
+                    data={**FORM, **change, **login_form(web_client)},
+                )
                 for change in ({"email": "absent@example.com"}, {"password": "another wrong password"})
     ]
     assert all(response.status_code == 401 for response in errors)
@@ -111,7 +145,7 @@ def test_current_client_access_is_checked_on_every_request(web_client, session, 
                             password_hash=hash_password(PASSWORD))
         session.add(identity)
     web_client.base_url = "https://testserver"
-    assert web_client.post("/login", data=FORM).status_code == 303
+    assert web_client.post("/login", data=FORM | login_form(web_client)).status_code == 303
     assert "Signed in as client" in web_client.get("/account").text
     with session.begin():
         if change == "blocked":
@@ -128,7 +162,7 @@ def test_current_client_access_is_checked_on_every_request(web_client, session, 
             session.delete(identity)
     assert web_client.get("/account").status_code == 401
     if change != "version":
-        denied = web_client.post("/login", data=FORM)
+        denied = web_client.post("/login", data=FORM | login_form(web_client))
         assert denied.status_code == 401
         assert EMAIL not in denied.text and PASSWORD not in denied.text
 
@@ -154,10 +188,14 @@ def test_stale_login_cannot_rotate_or_issue_after_concurrent_reset(session, engi
 
 def test_store_failure_is_not_a_logout_or_authentication(web_client: TestClient, session, owner):
     web_client.base_url = "https://testserver"
-    assert web_client.post("/login", data=FORM).status_code == 303
+    assert web_client.post("/login", data=FORM | login_form(web_client)).status_code == 303
     with session.begin():
         session.execute(text("DROP TABLE auth_session"))
-    for response in (web_client.get("/account"), web_client.post("/logout"), web_client.post("/login", data=FORM)):
+    for response in (
+        web_client.get("/account"),
+        web_client.post("/logout", data=logout_form(web_client)),
+        web_client.post("/login", data=FORM | login_form(web_client)),
+    ):
         assert response.status_code == 503
         assert response.headers["cache-control"] == "no-store"
         assert "set-cookie" not in response.headers

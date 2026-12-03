@@ -4,7 +4,7 @@
 {% block content %}
   <p>{{ client.name }} ({{ client.email }}): {{ client.account_status.value }}</p>
   <form method="post" action="/owner/clients/{{ client.id }}/access/{{ action }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/owner/clients/' ~ client.id ~ '/access/' ~ action) }}">
     <button type="submit">{{ action|capitalize }} account</button>
   </form>
 {% endblock %}

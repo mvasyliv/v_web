@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 
 from v_web.database import create_database_engine, get_database_path
@@ -9,6 +9,7 @@ from v_web.logging_filters import install_token_redaction
 from v_web.mail import EmailSender, build_email_sender
 from v_web.settings import Settings, load_settings
 from v_web.web.account_access import router as account_access_router
+from v_web.web.csrf import require_csrf
 from v_web.web.invitation import router as invitation_router
 from v_web.web.registration import router as registration_router
 from v_web.web.security import request_validation_error_handler
@@ -47,7 +48,7 @@ def create_app(
             fastapi_app.state.email_sender = None
             engine.dispose()
 
-    application = FastAPI(lifespan=lifespan)
+    application = FastAPI(lifespan=lifespan, dependencies=[Depends(require_csrf)])
     application.add_exception_handler(RequestValidationError, request_validation_error_handler)
     application.add_api_route("/", read_root, methods=["GET"])
     application.include_router(registration_router)

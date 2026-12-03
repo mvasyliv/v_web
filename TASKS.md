@@ -48,7 +48,7 @@ The checklist below tracks the planned work. Resolve the product decisions first
 - [x] Enforce the approved defaults for both creation paths and guarded activation after email verification and client password setup. See the [shared activation guard](docs/client-status-policy.md#implementation-notes).
 - [x] Implement login/logout with database-backed opaque sessions, secure cookies, token rotation, a 12-hour absolute limit, a 30-minute idle timeout, and revocation enforcement. See [using login and logout](docs/frontend-auth-policy.md#using-login-and-logout).
 - [x] Implement owner-only account blocking/unblocking, recomputing readiness on unblock and preserving cooperation state while revoking access as required. See [managing client access](docs/client-status-policy.md#managing-client-access).
-- [ ] Add session-bound CSRF protection to state-changing forms and cookie-authenticated APIs, including pre-authentication forms; keep GET requests free of account/business mutations.
+- [x] Add session-bound CSRF protection to state-changing forms and cookie-authenticated APIs, including pre-authentication forms; keep GET requests free of account/business mutations.
 - [ ] Implement password recovery with expiring, single-use tokens and rate limits for authentication and email-sending endpoints; successful reset must revoke all sessions and require a fresh login.
 - [ ] Define how a verified email change affects sessions before implementing email edits.
 - [ ] Restrict administrative actions to the owner and client actions to the authenticated client's own records.

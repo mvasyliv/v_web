@@ -2,6 +2,10 @@
 
 Append an entry for each completed task in [TASKS.md](TASKS.md).
 
+## 2026-12-03
+
+- **Add session-bound CSRF protection to state-changing forms and cookie-authenticated APIs, including pre-authentication forms; keep GET requests free of account/business mutations.** Added a shared `v_web.web.csrf` implementation that issues anonymous or authenticated-session-bound HMAC proofs, stores the anti-CSRF seed in an HttpOnly cookie, validates exactly one form or JSON-header proof on every state-changing application request, and rotates/clears the anti-CSRF state around login and logout. Added hidden CSRF fields to registration, verification, invitation, login, logout, and owner access forms, excluded the CSRF field from registration schema parsing, and kept all account/business mutations behind POST handlers. Updated web, database, session, and account-access tests for valid and rejected CSRF submissions, cross-path rejection, missing/incorrect tokens, pre-authentication forms, and cookie-authenticated operations. The stale authentication-token fixture now uses a genuinely future expiry. All 532 tests pass.
+
 ## 2026-11-27
 
 - **Set up the FastAPI project and its first endpoint.** Created the `src/v_web` package, added `GET /` and a test for its status and JSON response, updated the uv dependencies and lockfile, and added a root `.gitignore`.

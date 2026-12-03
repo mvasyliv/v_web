@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 import pytest
+import hmac
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
@@ -10,6 +11,7 @@ from v_web.invitation import create_client_by_owner
 from v_web.models import AccountStatus, AuthToken, Client, Identity
 from v_web.passwords import verify_password
 from v_web.schemas import ClientCreate
+from .conftest import csrf_token
 
 if TYPE_CHECKING:
     from .conftest import RecordingEmailSender
@@ -28,11 +30,13 @@ def _identity(engine: Engine) -> Identity:
         return session.exec(select(Identity)).one()
 
 
-def _form(token: str, **overrides: str) -> dict[str, str]:
+def _form(web_client: TestClient, token: str, **overrides: str) -> dict[str, str]:
+    csrf = csrf_token(web_client, f"/invitation/accept?token={token}")
     return {
         "token": token,
         "password": PASSWORD,
         "password_confirmation": PASSWORD,
+        "csrf_token": csrf,
     } | overrides
 
 
@@ -77,7 +81,7 @@ def test_a_missing_or_malformed_link_is_reported_without_a_form(
 def test_submitting_a_password_claims_the_account(web_client: TestClient, engine: Engine) -> None:
     token = _invite(engine)
 
-    response = web_client.post("/invitation/accept", data=_form(token))
+    response = web_client.post("/invitation/accept", data=_form(web_client, token))
 
     assert response.status_code == 303
     assert response.headers["location"] == "/invitation/complete"
@@ -99,11 +103,12 @@ def test_the_completion_page_is_private(web_client: TestClient) -> None:
 
 def test_the_link_cannot_be_used_twice(web_client: TestClient, engine: Engine) -> None:
     token = _invite(engine)
-    web_client.post("/invitation/accept", data=_form(token))
+    web_client.post("/invitation/accept", data=_form(web_client, token))
 
     response = web_client.post(
         "/invitation/accept",
         data=_form(
+            web_client,
             token,
             password="an attacker chosen secret",
             password_confirmation="an attacker chosen secret",
@@ -119,7 +124,7 @@ def test_a_wrong_but_well_formed_token_gets_the_generic_page(
 ) -> None:
     _invite(engine)
 
-    response = web_client.post("/invitation/accept", data=_form("A" * 43))
+    response = web_client.post("/invitation/accept", data=_form(web_client, "A" * 43))
 
     assert response.status_code == 400
     assert "has expired" in response.text
@@ -139,8 +144,11 @@ def test_a_bad_password_keeps_the_token_and_never_echoes_input(
     web_client: TestClient, engine: Engine, overrides: dict[str, str], expected_text: str
 ) -> None:
     token = _invite(engine)
-    submitted = _form(token, **overrides)
+    submitted = _form(web_client, token, **overrides)
 
+    submitted["csrf_token"] = csrf_token(
+        web_client, f"/invitation/accept?token={token}"
+    )
     response = web_client.post("/invitation/accept", data=submitted)
 
     assert response.status_code == 422
@@ -149,28 +157,51 @@ def test_a_bad_password_keeps_the_token_and_never_echoes_input(
     assert PASSWORD not in response.text
     _assert_private(response.headers)
     assert _identity(engine).password_hash is None
-    retry = web_client.post("/invitation/accept", data=_form(token))
+    retry = web_client.post("/invitation/accept", data=_form(web_client, token))
     assert retry.status_code == 303
 
 
 def test_missing_fields_do_not_consume_the_token(web_client: TestClient, engine: Engine) -> None:
     token = _invite(engine)
 
-    response = web_client.post("/invitation/accept", data={"token": token})
+    response = web_client.post(
+        "/invitation/accept",
+        data={
+            "token": token,
+            "csrf_token": csrf_token(
+                web_client, f"/invitation/accept?token={token}"
+            ),
+        },
+    )
 
     assert response.status_code == 422
     assert _identity(engine).password_hash is None
-    assert web_client.post("/invitation/accept", data=_form(token)).status_code == 303
+    assert web_client.post(
+        "/invitation/accept", data=_form(web_client, token)
+    ).status_code == 303
 
 
 def test_a_missing_token_field_is_reported_as_invalid(
     web_client: TestClient, engine: Engine
 ) -> None:
-    _invite(engine)
+    token = _invite(engine)
+    assert web_client.get(
+        "/invitation/accept", params={"token": token}
+    ).status_code == 200
 
+    seed = web_client.cookies["v_web_local_csrf"]
+    csrf = hmac.digest(
+        seed.encode("ascii"),
+        b"csrf:v1:anonymous:POST:/invitation/accept",
+        "sha256",
+    ).hex()
     response = web_client.post(
         "/invitation/accept",
-        data={"password": PASSWORD, "password_confirmation": PASSWORD},
+        data={
+            "password": PASSWORD,
+            "password_confirmation": PASSWORD,
+            "csrf_token": csrf,
+        },
     )
 
     assert response.status_code == 400
@@ -190,6 +221,7 @@ def test_registering_with_an_unclaimed_address_sends_an_invitation_only(
             "phone": "",
             "company": "",
             "password": "an attacker chosen secret",
+            "csrf_token": csrf_token(web_client, "/register"),
         },
     )
 
@@ -202,8 +234,13 @@ def test_registering_with_an_unclaimed_address_sends_an_invitation_only(
         assert session.exec(select(Client)).one().name == "Alice"
     assert _identity(engine).password_hash is None
     assert (
-        web_client.post("/invitation/accept", data=_form(first)).status_code == 400
+        web_client.post(
+            "/invitation/accept", data=_form(web_client, first)
+        ).status_code == 400
     ), "the earlier invitation must be superseded"
-    claimed = web_client.post("/invitation/accept", data=_form(email_sender.token()))
+    claimed = web_client.post(
+        "/invitation/accept",
+        data=_form(web_client, email_sender.token()),
+    )
     assert claimed.status_code == 303
     assert verify_password(PASSWORD, _identity(engine).password_hash)

@@ -12,6 +12,7 @@
   {% endif %}
   <p>Enter the password you chose when registering to confirm this address.</p>
   <form method="post" action="/register/verify">
+    <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/register/verify') }}">
     <input type="hidden" name="token" value="{{ token }}">
     <p>
       <label for="password">Password</label><br>

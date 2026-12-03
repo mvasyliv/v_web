@@ -1,4 +1,5 @@
 import re
+import hmac
 from datetime import UTC, datetime
 
 import pytest
@@ -33,7 +34,12 @@ def accounts(web_client, session):
 
 
 def sign_in(browser, email):
-    assert browser.post("/login", data={"email": email, "password": PASSWORD}).status_code == 303
+    page = browser.get("/login")
+    token = re.search(r'name="csrf_token" value="([0-9a-f]+)"', page.text)[1]
+    assert browser.post(
+        "/login",
+        data={"email": email, "password": PASSWORD, "csrf_token": token},
+    ).status_code == 303
 
 
 def form(browser):
@@ -42,6 +48,18 @@ def form(browser):
     assert response.headers["cache-control"] == "no-store"
     assert browser.cookies[COOKIE_NAME] not in response.text
     return {"csrf_token": re.search(r'name="csrf_token" value="([0-9a-f]+)"', response.text)[1]}
+
+
+def csrf_for(browser, path):
+    assert browser.get("/login").status_code == 200
+    seed = browser.cookies.get("__Host-v_web_csrf")
+    if seed is None:
+        seed = browser.cookies.get("v_web_local_csrf")
+    assert seed is not None
+    session = browser.cookies.get(COOKIE_NAME)
+    binding = session if session is not None else "anonymous"
+    message = f"csrf:v1:{binding}:POST:{path}".encode()
+    return hmac.digest(seed.encode("ascii"), message, "sha256").hex()
 
 
 def test_owner_block_and_unblock(web_client, session, accounts):
@@ -80,7 +98,14 @@ def test_owner_block_and_unblock(web_client, session, accounts):
         for token in devices:
             assert web_client.get("/account", headers={"Cookie": f"{COOKIE_NAME}={token}"}).status_code == 401
         if action == "block":
-            assert web_client.post("/login", data={"email": EMAIL, "password": PASSWORD}).status_code == 401
+            login_page = web_client.get("/login")
+            csrf = re.search(
+                r'name="csrf_token" value="([0-9a-f]+)"', login_page.text
+            )[1]
+            assert web_client.post(
+                "/login",
+                data={"email": EMAIL, "password": PASSWORD, "csrf_token": csrf},
+            ).status_code == 401
     sign_in(web_client, EMAIL)
 
 
@@ -110,7 +135,11 @@ def test_authorization_and_csrf(web_client, session, accounts):
         for path in (PAGE, "/owner/clients/999/access"):
             assert web_client.get(path).status_code == expected
             for action in ("block", "unblock"):
-                assert web_client.post(f"{path}/{action}").status_code == expected
+                action_path = f"{path}/{action}"
+                assert web_client.post(
+                    action_path,
+                    data={"csrf_token": csrf_for(web_client, action_path)},
+                ).status_code == expected
     sign_in(web_client, OWNER)
     data = form(web_client)
     assert web_client.get("/owner/clients/999/access").status_code == 404

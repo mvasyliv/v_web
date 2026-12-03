@@ -8,12 +8,13 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from v_web.database import SessionDep
 from v_web.sessions import AuthenticationDenied, authenticate_activity, login, logout
+from v_web.web.csrf import SESSION_COOKIE as COOKIE_NAME
+from v_web.web.csrf import clear_form_cookie
 from v_web.web.dependencies import SettingsDep
 from v_web.web.security import PRIVATE_HEADERS, PrivateRoute
 from v_web.web.templating import render
 
 router = APIRouter(route_class=PrivateRoute)
-COOKIE_NAME = "v_web_session"
 
 
 @contextmanager
@@ -47,6 +48,7 @@ async def submit_login(request: Request, session: SessionDep, settings: Settings
             request, "login.html", {"error": "Invalid email or password."}, status_code=401
         )
     response = RedirectResponse("/account", status_code=303)
+    clear_form_cookie(request, response)
     response.set_cookie(
         COOKIE_NAME, token, httponly=True, secure=not settings.allow_local_http_cookie,
         samesite="lax", path="/",
@@ -69,6 +71,7 @@ def submit_logout(request: Request, session: SessionDep, settings: SettingsDep) 
     with session_store():
         logout(session, request.cookies.get(COOKIE_NAME))
     response = RedirectResponse("/login", status_code=303)
+    clear_form_cookie(request, response)
     response.delete_cookie(
         COOKIE_NAME, httponly=True, secure=not settings.allow_local_http_cookie,
         samesite="lax", path="/",

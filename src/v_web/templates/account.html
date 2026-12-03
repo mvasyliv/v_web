@@ -3,5 +3,8 @@
 {% block heading %}Account{% endblock %}
 {% block content %}
   <p>Signed in as {{ role }}.</p>
-  <form method="post" action="/logout"><button type="submit">Sign out</button></form>
+  <form method="post" action="/logout">
+    <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/logout') }}">
+    <button type="submit">Sign out</button>
+  </form>
 {% endblock %}

@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from email.message import EmailMessage
 from pathlib import Path
+import re
 
 import pytest
 from alembic import command
@@ -70,7 +71,11 @@ def email_sender() -> RecordingEmailSender:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(base_url="http://localhost:8000", email_backend="file")
+    return Settings(
+        base_url="http://localhost:8000",
+        email_backend="file",
+        allow_local_http_cookie=True,
+    )
 
 
 @pytest.fixture
@@ -80,3 +85,11 @@ def web_client(
     application = create_app(settings=settings, email_sender=email_sender)
     with TestClient(application, follow_redirects=False) as client:
         yield client
+
+
+def csrf_token(web_client: TestClient, path: str) -> str:
+    response = web_client.get(path)
+    assert response.status_code == 200
+    match = re.search(r'name="csrf_token" value="([0-9a-f]+)"', response.text)
+    assert match is not None
+    return match.group(1)

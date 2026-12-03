@@ -1,4 +1,5 @@
 import logging
+import hmac
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
@@ -18,6 +19,7 @@ from v_web.models import (
 )
 from v_web.owner import create_owner
 from v_web.settings import Settings
+from .conftest import csrf_token
 
 if TYPE_CHECKING:
     from .conftest import RecordingEmailSender
@@ -49,6 +51,36 @@ def _assert_private(headers: Mapping[str, str]) -> None:
     assert "frame-ancestors 'none'" in headers["content-security-policy"]
 
 
+def _post_register(web_client: TestClient, data: Mapping[str, object]) -> object:
+    return web_client.post(
+        "/register",
+        data=dict(data) | {"csrf_token": csrf_token(web_client, "/register")},
+    )
+
+
+def _verification_csrf(web_client: TestClient) -> str:
+    seed = web_client.cookies["v_web_local_csrf"]
+    return hmac.digest(
+        seed.encode("ascii"),
+        b"csrf:v1:anonymous:POST:/register/verify",
+        "sha256",
+    ).hex()
+
+
+def _post_verification(
+    web_client: TestClient, token: str, password: str
+) -> object:
+    csrf = _verification_csrf(web_client)
+    return web_client.post(
+        "/register/verify",
+        data={
+            "token": token,
+            "password": password,
+            "csrf_token": csrf,
+        },
+    )
+
+
 def test_registration_form_is_private_and_has_no_script(web_client: TestClient) -> None:
     response = web_client.get("/register")
 
@@ -62,7 +94,7 @@ def test_registration_form_is_private_and_has_no_script(web_client: TestClient) 
 def test_registration_creates_a_pending_client_and_sends_one_email(
     web_client: TestClient, engine: Engine, email_sender: "RecordingEmailSender"
 ) -> None:
-    response = web_client.post("/register", data=FORM)
+    response = _post_register(web_client, FORM)
 
     assert response.status_code == 303
     assert response.headers["location"] == "/register/check-email"
@@ -95,10 +127,10 @@ def test_new_known_and_owner_addresses_get_identical_responses(
         session.commit()
 
     responses = [
-        web_client.post("/register", data=FORM),
-        web_client.post("/register", data=FORM),
-        web_client.post("/register", data=FORM | {"email": "Owner@Example.com"}),
-        web_client.post("/register", data=FORM | {"email": "made@example.com"}),
+        _post_register(web_client, FORM),
+        _post_register(web_client, FORM),
+        _post_register(web_client, FORM | {"email": "Owner@Example.com"}),
+        _post_register(web_client, FORM | {"email": "made@example.com"}),
     ]
 
     assert {(r.status_code, r.headers["location"], r.content) for r in responses} == {
@@ -116,27 +148,23 @@ def test_new_known_and_owner_addresses_get_identical_responses(
 def test_repeated_registration_replaces_the_link_but_not_the_password(
     web_client: TestClient, engine: Engine, email_sender: "RecordingEmailSender"
 ) -> None:
-    web_client.post("/register", data=FORM)
-    web_client.post("/register", data=FORM | {"password": "an attacker chosen secret"})
+    _post_register(web_client, FORM)
+    _post_register(web_client, FORM | {"password": "an attacker chosen secret"})
 
     old_token, new_token = email_sender.token(0), email_sender.token(1)
     assert old_token != new_token
     assert (
-        web_client.post(
-            "/register/verify", data={"token": old_token, "password": PASSWORD}
+        _post_verification(web_client, old_token, PASSWORD).status_code
+        == 400
+    )
+    assert (
+        _post_verification(
+            web_client, new_token, "an attacker chosen secret"
         ).status_code
         == 400
     )
     assert (
-        web_client.post(
-            "/register/verify", data={"token": new_token, "password": "an attacker chosen secret"}
-        ).status_code
-        == 400
-    )
-    assert (
-        web_client.post(
-            "/register/verify", data={"token": new_token, "password": PASSWORD}
-        ).status_code
+        _post_verification(web_client, new_token, PASSWORD).status_code
         == 303
     )
 
@@ -163,7 +191,7 @@ def test_invalid_input_is_rejected_without_echoing_values(
 ) -> None:
     submitted = FORM | overrides
 
-    response = web_client.post("/register", data=submitted)
+    response = _post_register(web_client, submitted)
 
     assert response.status_code == 422
     assert expected_text in response.text
@@ -178,7 +206,7 @@ def test_invalid_input_is_rejected_without_echoing_values(
 
 
 def test_missing_fields_are_rejected(web_client: TestClient, engine: Engine) -> None:
-    response = web_client.post("/register", data={"name": "Alice"})
+    response = _post_register(web_client, {"name": "Alice"})
 
     assert response.status_code == 422
     assert "Enter a valid email address." in response.text
@@ -200,7 +228,7 @@ def test_missing_fields_are_rejected(web_client: TestClient, engine: Engine) -> 
 def test_server_managed_fields_are_rejected(
     web_client: TestClient, engine: Engine, extra: dict[str, str]
 ) -> None:
-    response = web_client.post("/register", data=FORM | extra)
+    response = _post_register(web_client, FORM | extra)
 
     assert response.status_code == 422
     assert "The form could not be processed" in response.text
@@ -211,22 +239,20 @@ def test_server_managed_fields_are_rejected(
 
 
 def test_repeated_form_fields_are_rejected(web_client: TestClient, engine: Engine) -> None:
+    csrf = csrf_token(web_client, "/register")
     response = web_client.post(
         "/register",
-        content=(
-            "name=Alice&email=a@example.com&email=b@example.com&password=" + PASSWORD
-        ).encode(),
+        content=f"csrf_token={csrf}&name=Alice&email=a@example.com&email=b@example.com",
         headers={"content-type": "application/x-www-form-urlencoded"},
     )
 
     assert response.status_code == 422
     assert _count(engine, Client) == 0
-
-
 def test_file_uploads_are_rejected_as_values(web_client: TestClient, engine: Engine) -> None:
+    csrf = csrf_token(web_client, "/register")
     response = web_client.post(
         "/register",
-        data={"name": "Alice", "password": PASSWORD},
+        data={"name": "Alice", "password": PASSWORD, "csrf_token": csrf},
         files={"email": ("email.txt", b"alice@example.com")},
     )
 
@@ -236,8 +262,8 @@ def test_file_uploads_are_rejected_as_values(web_client: TestClient, engine: Eng
 
 
 def test_public_registration_cannot_create_an_owner(web_client: TestClient, engine: Engine) -> None:
-    web_client.post("/register", data=FORM | {"role": "owner"})
-    web_client.post("/register", data=FORM)
+    _post_register(web_client, FORM | {"role": "owner"})
+    _post_register(web_client, FORM)
 
     with Session(engine) as session:
         assert session.exec(select(Identity.role)).all() == [IdentityRole.CLIENT]
@@ -246,7 +272,7 @@ def test_public_registration_cannot_create_an_owner(web_client: TestClient, engi
 def test_opening_the_link_does_not_consume_the_token(
     web_client: TestClient, engine: Engine, email_sender: "RecordingEmailSender"
 ) -> None:
-    web_client.post("/register", data=FORM)
+    _post_register(web_client, FORM)
     token = email_sender.token()
 
     for _ in range(2):
@@ -278,10 +304,10 @@ def test_opening_a_malformed_link_shows_an_invalid_page(
 def test_verification_with_the_registration_password_activates_the_account(
     web_client: TestClient, engine: Engine, email_sender: "RecordingEmailSender"
 ) -> None:
-    web_client.post("/register", data=FORM)
+    _post_register(web_client, FORM)
     token = email_sender.token()
 
-    response = web_client.post("/register/verify", data={"token": token, "password": PASSWORD})
+    response = _post_verification(web_client, token, PASSWORD)
 
     assert response.status_code == 303
     assert response.headers["location"] == "/register/verified"
@@ -296,11 +322,11 @@ def test_verification_with_the_registration_password_activates_the_account(
 def test_wrong_password_keeps_the_token_usable_and_is_not_echoed(
     web_client: TestClient, engine: Engine, email_sender: "RecordingEmailSender"
 ) -> None:
-    web_client.post("/register", data=FORM)
+    _post_register(web_client, FORM)
     token = email_sender.token()
     wrong = "definitely not the password"
 
-    response = web_client.post("/register/verify", data={"token": token, "password": wrong})
+    response = _post_verification(web_client, token, wrong)
 
     assert response.status_code == 400
     assert wrong not in response.text
@@ -309,24 +335,30 @@ def test_wrong_password_keeps_the_token_usable_and_is_not_echoed(
     assert f'value="{token}"' in response.text
     _assert_private(response.headers)
     assert _client(engine).account_status is AccountStatus.PENDING_ACTIVATION
-    retry = web_client.post("/register/verify", data={"token": token, "password": PASSWORD})
+    retry = _post_verification(web_client, token, PASSWORD)
     assert retry.status_code == 303
 
 
 def test_unknown_missing_and_reused_tokens_are_rejected(
     web_client: TestClient, email_sender: "RecordingEmailSender"
 ) -> None:
-    web_client.post("/register", data=FORM)
+    _post_register(web_client, FORM)
     token = email_sender.token()
     assert (
-        web_client.post("/register/verify", data={"token": token, "password": PASSWORD}).status_code
+        _post_verification(web_client, token, PASSWORD).status_code
         == 303
     )
 
-    reused = web_client.post("/register/verify", data={"token": token, "password": PASSWORD})
-    unknown = web_client.post("/register/verify", data={"token": "A" * 43, "password": PASSWORD})
-    no_token = web_client.post("/register/verify", data={"password": PASSWORD})
-    no_password = web_client.post("/register/verify", data={"token": token})
+    reused = _post_verification(web_client, token, PASSWORD)
+    unknown = _post_verification(web_client, "A" * 43, PASSWORD)
+    no_token = web_client.post(
+        "/register/verify",
+        data={"password": PASSWORD, "csrf_token": _verification_csrf(web_client)},
+    )
+    no_password = web_client.post(
+        "/register/verify",
+        data={"token": token, "csrf_token": _verification_csrf(web_client)},
+    )
 
     assert [reused.status_code, unknown.status_code] == [400, 400]
     assert no_token.status_code == 400
@@ -345,7 +377,10 @@ def test_email_failure_does_not_change_the_response_or_log_secrets(
         create_app(settings=settings, email_sender=FailingSender()), follow_redirects=False
     ) as client:
         with caplog.at_level(logging.INFO):
-            response = client.post("/register", data=FORM)
+            token = csrf_token(client, "/register")
+            response = client.post(
+                "/register", data=dict(FORM) | {"csrf_token": token}
+            )
 
     assert response.status_code == 303
     assert response.headers["location"] == "/register/check-email"
@@ -360,8 +395,8 @@ def test_registration_does_not_log_secrets(
     web_client: TestClient, email_sender: "RecordingEmailSender", caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.DEBUG):
-        web_client.post("/register", data=FORM)
-        web_client.post("/register/verify", data={"token": email_sender.token(), "password": "x"})
+        _post_register(web_client, FORM)
+        _post_verification(web_client, email_sender.token(), "x")
 
     assert PASSWORD not in caplog.text
     assert email_sender.token() not in caplog.text
@@ -377,10 +412,24 @@ def test_framework_validation_errors_do_not_echo_input(
 
     application.add_api_route("/typed", typed_form, methods=["POST"])
     with TestClient(application) as client:
+        client.get("/register")
+        seed = client.cookies["v_web_local_csrf"]
+        csrf = hmac.digest(
+            seed.encode("ascii"),
+            b"csrf:v1:anonymous:POST:/typed",
+            "sha256",
+        ).hex()
         response = client.post(
-            "/typed", data={"secret_number": "not-a-number-secret", "password": PASSWORD}
+            "/typed",
+            data={
+                "secret_number": "not-a-number-secret",
+                "password": PASSWORD,
+                "csrf_token": csrf,
+            },
         )
-        missing = client.post("/typed", data={"password": PASSWORD})
+        missing = client.post(
+            "/typed", data={"password": PASSWORD, "csrf_token": csrf}
+        )
 
     assert response.status_code == 422
     assert "not-a-number-secret" not in response.text
