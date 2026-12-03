@@ -39,7 +39,7 @@ The checklist below tracks the planned work. Resolve the product decisions first
 - [x] Configure Alembic for SQLite and create the initial Client migration. See [schema migrations](docs/database.md#schema-migrations).
 - [x] Set up an isolated test database and verify migrations without touching development data. See [local development checks](docs/database.md#local-development-checks).
 
-### 3. Add registration and access control
+_### 3. Add registration and access control
 
 - [x] Define credential/role storage, identity-to-Client mapping, and authentication/session tables and migrations without silently changing the approved Client field contract. See the [authentication storage](docs/auth-storage.md) contract.
 - [x] Add maintained Argon2id password-hashing support and a controlled way to create the site-owner account; public registration must never grant owner privileges. See [password hashing](docs/password-hashing.md) and the [owner account](docs/owner-account.md) command.
@@ -49,7 +49,7 @@ The checklist below tracks the planned work. Resolve the product decisions first
 - [x] Implement login/logout with database-backed opaque sessions, secure cookies, token rotation, a 12-hour absolute limit, a 30-minute idle timeout, and revocation enforcement. See [using login and logout](docs/frontend-auth-policy.md#using-login-and-logout).
 - [x] Implement owner-only account blocking/unblocking, recomputing readiness on unblock and preserving cooperation state while revoking access as required. See [managing client access](docs/client-status-policy.md#managing-client-access).
 - [x] Add session-bound CSRF protection to state-changing forms and cookie-authenticated APIs, including pre-authentication forms; keep GET requests free of account/business mutations.
-- [ ] Implement password recovery with expiring, single-use tokens and rate limits for authentication and email-sending endpoints; successful reset must revoke all sessions and require a fresh login.
+- [x] Implement password recovery with expiring, single-use tokens and rate limits for authentication and email-sending endpoints; successful reset must revoke all sessions and require a fresh login._
 - [ ] Define how a verified email change affects sessions before implementing email edits.
 - [ ] Restrict administrative actions to the owner and client actions to the authenticated client's own records.
 - [ ] Test cookie flags, login rotation, expiration boundaries, revocation, CSRF rejection, and authentication-store failures with an isolated database.
@@ -77,7 +77,7 @@ The checklist below tracks the planned work. Resolve the product decisions first
 ### 6. Connect the website pages
 
 - [ ] Add Jinja2 and form-handling dependencies; set up shared templates and local static assets inside the application package, with package-relative resource paths. Partly done: `jinja2`, `python-multipart`, and a shared `base.html` template exist; local static assets and styling remain.
-- [ ] Add registration, invitation acceptance, email verification, login, logout, and password-recovery pages. Partly done: only the password-recovery pages remain.
+- [x] Add registration, invitation acceptance, email verification, login, logout, and password-recovery pages.
 - [ ] Add private client pages for editing a profile, submitting an order, cancelling a new order, and viewing order history.
 - [ ] Add private owner pages for registering clients, editing client information, blocking/unblocking accounts, ending/restoring cooperation, and managing orders.
 - [ ] Verify the complete client and owner flows through the website, including denied access to another client's data.

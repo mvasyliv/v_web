@@ -98,9 +98,9 @@ Apply the approved [cooperation lifecycle policy](client-cooperation-policy.md).
 
 ## Remaining work
 
-Exact rate-limit settings and session handling for verified email changes still require definition in [TASKS.md](../TASKS.md). The credential, role, session, and one-time-token tables are defined in the [authentication storage](auth-storage.md) contract and created by migration `0002_authentication`. Client input validation, including password length, is defined in the [client schemas](client-schemas.md). Client status values and registration defaults are approved in the [status policy](client-status-policy.md); implementation must preserve these and the approved field/lifecycle contracts.
+Password recovery uses 24-hour single-use `password_reset` tokens. Requesting recovery sends only to a known recoverable identity and is neutral to the visitor; completing reset changes the password, bumps `session_version`, revokes all sessions, and requires a fresh login. Login attempts and password-recovery requests are limited per client IP to 10 login attempts and 5 recovery requests per 15-minute sliding window.
 
-Session-bound CSRF protection (including login and logout) and rate limits are separate pending tasks. Do not expose the authentication forms to public traffic before those controls are in place.
+Verified email-change session handling still requires definition in [TASKS.md](../TASKS.md). The credential, role, session, and one-time-token tables are defined in the [authentication storage](auth-storage.md) contract and created by migration `0002_authentication`. Client input validation, including password length, is defined in the [client schemas](client-schemas.md). Client status values and registration defaults are approved in the [status policy](client-status-policy.md); implementation must preserve these and the approved field/lifecycle contracts.
 
 ## Using login and logout
 

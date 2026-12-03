@@ -41,5 +41,5 @@ The owner identity has no Client record, `session_version` 1, and an Argon2id pa
 
 ## Not covered
 
-- Changing or recovering the owner password, and replacing the owner. No supported command exists yet; a lost owner password needs a product decision before launch.
+- Replacing the owner. Password recovery is supported for the owner through the public recovery flow; changing or replacing the owner identity remains outside the current operator command.
 - Protecting the operator shell and the database file. Anyone who can run the command or edit the database can create or alter the owner.

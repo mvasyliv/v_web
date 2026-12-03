@@ -119,6 +119,27 @@ def build_invitation_message(settings: Settings, *, email: str, token: str) -> E
     return message
 
 
+def build_password_reset_message(
+    settings: Settings, *, email: str, token: str
+) -> EmailMessage:
+    link = f"{settings.base_url}/password-recovery/reset?token={token}"
+    message = EmailMessage()
+    message["Subject"] = "Reset your v_web password"
+    message["From"] = settings.email_from
+    message["To"] = email
+    body = (
+        "A password reset was requested for this v_web account.\n\n"
+        "To choose a new password, open the link below:\n\n"
+        f"{link}\n\n"
+        "The link expires 24 hours after it was sent and works only once. Opening "
+        "it does not change the password or revoke your current sessions.\n\n"
+        "If you did not request this reset, ignore this message. Your password "
+        "and sessions will not change.\n"
+    )
+    message.set_content(body, cte="7bit" if _fits_7bit(body) else None)
+    return message
+
+
 def _send_quietly(
     sender: EmailSender, message_factory: Callable[[], EmailMessage], kind: str
 ) -> None:
@@ -154,4 +175,15 @@ def send_invitation_email(
         sender,
         lambda: build_invitation_message(settings, email=email, token=token),
         "Invitation",
+    )
+
+
+def send_password_reset_email(
+    sender: EmailSender, settings: Settings, *, email: str, token: str
+) -> None:
+    """Send the password-reset link without logging the address or token."""
+    _send_quietly(
+        sender,
+        lambda: build_password_reset_message(settings, email=email, token=token),
+        "Password reset",
     )

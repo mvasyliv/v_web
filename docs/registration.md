@@ -88,7 +88,7 @@ The SMTP sender uses the standard library with a 10-second timeout. Tests inject
 These belong to later tasks in [TASKS.md](../TASKS.md); none is implemented yet.
 
 - **Rate limits** for registration, resends, and verification attempts. Until then, repeated registrations can send mail to a victim's address, and a holder of a token can guess the registration password online.
-- **CSRF** for the pre-authentication forms (task 8).
+- **Verified email-change session handling** and password/profile editing remain pending.
 - **Invitation/claim flow:** implemented in [client invitations](client-invitations.md). Password recovery and verified email changes are still missing.
 - **Status transition history.** The private event table does not exist yet, so activation writes no event.
 - **Request body size limits** are an infrastructure concern.

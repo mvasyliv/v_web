@@ -12,6 +12,8 @@ from v_web.web.account_access import router as account_access_router
 from v_web.web.csrf import require_csrf
 from v_web.web.invitation import router as invitation_router
 from v_web.web.registration import router as registration_router
+from v_web.web.password_recovery import router as password_recovery_router
+from v_web.web.rate_limit import require_rate_limit
 from v_web.web.security import request_validation_error_handler
 from v_web.web.sessions import router as session_router
 
@@ -48,13 +50,17 @@ def create_app(
             fastapi_app.state.email_sender = None
             engine.dispose()
 
-    application = FastAPI(lifespan=lifespan, dependencies=[Depends(require_csrf)])
+    application = FastAPI(
+        lifespan=lifespan,
+        dependencies=[Depends(require_csrf), Depends(require_rate_limit)],
+    )
     application.add_exception_handler(RequestValidationError, request_validation_error_handler)
     application.add_api_route("/", read_root, methods=["GET"])
     application.include_router(registration_router)
     application.include_router(invitation_router)
     application.include_router(session_router)
     application.include_router(account_access_router)
+    application.include_router(password_recovery_router)
     return application
 
 

@@ -14,6 +14,8 @@ from v_web.mail import (
     build_invitation_message,
     build_verification_message,
     send_invitation_email,
+    build_password_reset_message,
+    send_password_reset_email,
     send_verification_email,
 )
 from v_web.settings import Settings
@@ -146,6 +148,31 @@ def test_send_failures_are_logged_without_addresses_or_links(
         send_verification_email(Failing(), _smtp_settings(), email="alice@example.com", token=TOKEN)
 
     assert "SMTPRecipientsRefused" in caplog.text
+    assert "alice@example.com" not in caplog.text
+    assert TOKEN not in caplog.text
+
+
+def test_password_reset_message_uses_reset_route_and_hides_nothing_in_logs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    settings = _smtp_settings()
+    message = build_password_reset_message(
+        settings,
+        email="alice@example.com",
+        token=TOKEN,
+    )
+    assert f"https://example.com/password-recovery/reset?token={TOKEN}" in (
+        message.get_content()
+    )
+
+    class Failing:
+        def send(self, message: EmailMessage) -> None:
+            raise smtplib.SMTPRecipientsRefused({"alice@example.com": (550, b"no")})
+
+    with caplog.at_level(logging.DEBUG):
+        send_password_reset_email(Failing(), settings, email="alice@example.com", token=TOKEN)
+
+    assert "Password reset email could not be sent" in caplog.text
     assert "alice@example.com" not in caplog.text
     assert TOKEN not in caplog.text
 
