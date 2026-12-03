@@ -108,4 +108,4 @@ Open `/login` after [creating the owner](owner-account.md), [verifying registrat
 
 The `v_web_session` cookie is secure by default. Use HTTPS, or for **local HTTP development only**, set `V_WEB_ALLOW_LOCAL_HTTP_COOKIE=1` with a loopback HTTP `V_WEB_BASE_URL` and bind the server to loopback. The default is `0`; request headers do not determine the cookie flags.
 
-In `v_web.sessions`, `authenticate_activity` validates the cookie and resolves the server-side identity. Call it inside the same transaction as any protected operation; roll back the transaction on permission denial so the request does not count as activity. Future block and completed-reset operations must call `revoke_all` in the transaction that changes the account or password.
+In `v_web.sessions`, `authenticate_activity` validates the cookie and resolves the server-side identity. Call it inside the same transaction as any protected operation; roll back the transaction on permission denial so the request does not count as activity. [Owner blocking](client-status-policy.md#managing-client-access) calls `revoke_all` in that transaction; the future completed-reset operation must do the same.

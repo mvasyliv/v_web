@@ -1,0 +1,135 @@
+import re
+from datetime import UTC, datetime
+
+import pytest
+from sqlalchemy import text
+from sqlmodel import select
+
+from v_web.models import AccountStatus, AuthSession, Client, CooperationStatus, Identity, IdentityRole
+from v_web.models.client import AccountTransition
+from v_web.owner import create_owner
+from v_web.passwords import hash_password
+from v_web.sessions import login
+from v_web.web.sessions import COOKIE_NAME
+
+PASSWORD = "Long test-only password"
+OWNER = "owner@example.com"
+EMAIL = "client@example.com"
+ENDED = datetime(2026, 1, 1, tzinfo=UTC)
+PAGE = "/owner/clients/1/access"
+
+
+@pytest.fixture
+def accounts(web_client, session):
+    create_owner(session, email=OWNER, password=PASSWORD)
+    with session.begin():
+        client = Client(name="Client", email=EMAIL, account_status=AccountStatus.ACTIVE,
+                        cooperation_status=CooperationStatus.ENDED, cooperation_ended_at=ENDED)
+        session.add(client)
+        session.flush()
+        session.add(Identity(role=IdentityRole.CLIENT, client_id=client.id,
+                             email_verified_at=ENDED, password_hash=hash_password(PASSWORD)))
+    web_client.base_url = "https://testserver"
+
+
+def sign_in(browser, email):
+    assert browser.post("/login", data={"email": email, "password": PASSWORD}).status_code == 303
+
+
+def form(browser):
+    response = browser.get(PAGE)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert browser.cookies[COOKIE_NAME] not in response.text
+    return {"csrf_token": re.search(r'name="csrf_token" value="([0-9a-f]+)"', response.text)[1]}
+
+
+def test_owner_block_and_unblock(web_client, session, accounts):
+    devices = [login(session, EMAIL, PASSWORD, None) for _ in range(2)]
+    sign_in(web_client, OWNER)
+    with session.begin():
+        identity = session.exec(select(Identity).where(Identity.client_id == 1)).one()
+        credentials = (identity.password_hash, identity.email_verified_at)
+        version = identity.session_version
+    for action, status, count in [("block", AccountStatus.BLOCKED, 1),
+                                  ("unblock", AccountStatus.ACTIVE, 2)]:
+        data = form(web_client)
+        for attempt in range(2):
+            response = web_client.post(f"{PAGE}/{action}", data=data)
+            assert response.status_code == 303 and response.headers["location"] == PAGE
+            with session.begin():
+                client = session.get(Client, 1)
+                assert client.account_status == status
+                assert (client.cooperation_status, client.cooperation_ended_at) == (
+                    CooperationStatus.ENDED, ENDED
+                )
+                events = session.exec(select(AccountTransition).order_by(AccountTransition.id)).all()
+                assert len(events) == count
+                event = events[-1]
+                assert event.client_id == client.id and event.new_status == status
+                assert event.previous_status == (AccountStatus.ACTIVE if count == 1 else AccountStatus.BLOCKED)
+                assert session.get(Identity, event.actor_id).role == IdentityRole.OWNER
+                assert event.occurred_at == client.updated_at
+                if attempt == 0:
+                    changed_at = client.updated_at
+                assert client.updated_at == changed_at
+                assert credentials == (identity.password_hash, identity.email_verified_at)
+                assert identity.session_version == version + 1
+                rows = session.exec(select(AuthSession).where(AuthSession.identity_id == identity.id)).all()
+                assert len(rows) == 2 and all(row.revoked_at is not None for row in rows)
+        for token in devices:
+            assert web_client.get("/account", headers={"Cookie": f"{COOKIE_NAME}={token}"}).status_code == 401
+        if action == "block":
+            assert web_client.post("/login", data={"email": EMAIL, "password": PASSWORD}).status_code == 401
+    sign_in(web_client, EMAIL)
+
+
+@pytest.mark.parametrize("verified,has_password", [(False, False), (True, False), (False, True), (True, True)])
+def test_unblock_uses_current_readiness(web_client, session, accounts, verified, has_password):
+    with session.begin():
+        client = session.get(Client, 1)
+        identity = session.exec(select(Identity).where(Identity.client_id == 1)).one()
+        client.account_status = AccountStatus.PENDING_ACTIVATION
+        stored = identity.password_hash
+        identity.password_hash = identity.email_verified_at = None
+    sign_in(web_client, OWNER)
+    assert web_client.post(f"{PAGE}/block", data=form(web_client)).status_code == 303
+    with session.begin():
+        identity.email_verified_at = ENDED if verified else None
+        identity.password_hash = stored if has_password else None
+    assert web_client.post(f"{PAGE}/unblock", data=form(web_client)).status_code == 303
+    assert client.account_status == (
+        AccountStatus.ACTIVE if verified and has_password else AccountStatus.PENDING_ACTIVATION
+    )
+
+
+def test_authorization_and_csrf(web_client, session, accounts):
+    for email, expected in [(None, 401), (EMAIL, 403)]:
+        if email:
+            sign_in(web_client, email)
+        for path in (PAGE, "/owner/clients/999/access"):
+            assert web_client.get(path).status_code == expected
+            for action in ("block", "unblock"):
+                assert web_client.post(f"{path}/{action}").status_code == expected
+    sign_in(web_client, OWNER)
+    data = form(web_client)
+    assert web_client.get("/owner/clients/999/access").status_code == 404
+    assert web_client.get(f"{PAGE}/block").status_code == 405
+    assert web_client.post(f"{PAGE}/block").status_code == 403
+    assert web_client.post(f"{PAGE}/unblock", data=data).status_code == 403
+    assert web_client.post("/owner/clients/999/access/block", data=data).status_code == 403
+    sign_in(web_client, OWNER)
+    assert web_client.post(f"{PAGE}/block", data=data).status_code == 403
+    assert session.get(Client, 1).account_status == AccountStatus.ACTIVE
+    assert not session.exec(select(AccountTransition)).all()
+
+
+def test_history_failure_rolls_back_block_and_revocation(web_client, session, accounts):
+    token = login(session, EMAIL, PASSWORD, None)
+    sign_in(web_client, OWNER)
+    with session.begin():
+        session.execute(text("DROP TABLE account_transition"))
+    assert web_client.post(f"{PAGE}/block", data=form(web_client)).status_code == 503
+    with session.begin():
+        assert session.get(Client, 1).account_status == AccountStatus.ACTIVE
+    assert web_client.get("/account", headers={"Cookie": f"{COOKIE_NAME}={token}"}).status_code == 200

@@ -69,3 +69,16 @@ class Client(SQLModel, table=True):
         sa_column_kwargs={"onupdate": utc_now},
     )
     cooperation_ended_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
+
+
+class AccountTransition(SQLModel, table=True):
+    """Private owner action; retained only while the client exists."""
+
+    __tablename__ = "account_transition"
+
+    id: int | None = Field(default=None, primary_key=True)
+    client_id: int = Field(foreign_key="client.id", ondelete="CASCADE", index=True)
+    actor_id: int = Field(foreign_key="identity.id")
+    previous_status: AccountStatus = Field(sa_type=string_enum_type(AccountStatus, "previous_status"))
+    new_status: AccountStatus = Field(sa_type=string_enum_type(AccountStatus, "new_status"))
+    occurred_at: datetime = Field(sa_type=UTCDateTime)

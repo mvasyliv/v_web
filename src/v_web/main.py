@@ -8,6 +8,7 @@ from v_web.database import create_database_engine, get_database_path
 from v_web.logging_filters import install_token_redaction
 from v_web.mail import EmailSender, build_email_sender
 from v_web.settings import Settings, load_settings
+from v_web.web.account_access import router as account_access_router
 from v_web.web.invitation import router as invitation_router
 from v_web.web.registration import router as registration_router
 from v_web.web.security import request_validation_error_handler
@@ -52,6 +53,7 @@ def create_app(
     application.include_router(registration_router)
     application.include_router(invitation_router)
     application.include_router(session_router)
+    application.include_router(account_access_router)
     return application
 
 

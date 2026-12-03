@@ -88,4 +88,4 @@ The schema is a backstop. These rules need transactional enforcement by the serv
 
 ## Not part of this schema
 
-These remain separate tasks in [TASKS.md](../TASKS.md) and add their own tables or columns through later migrations: rate-limit storage and limits, CSRF state, the private lifecycle and status-transition history, the session effect of verified email changes, and any `email_change` token purpose.
+[Owner block/unblock events](client-status-policy.md#managing-client-access) are stored in `account_transition` starting with revision `0003_account_transition`. Remaining tasks in [TASKS.md](../TASKS.md) include rate limits, general CSRF protection, other private lifecycle events, verified-email-change session handling, and any `email_change` token purpose.

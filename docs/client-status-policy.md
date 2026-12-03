@@ -1,6 +1,6 @@
 # Client account and cooperation statuses
 
-Agreed on 2026-11-27. This contract fixes the status values, defaults, and guarded transitions for Client records. `v_web.models.client` implements the enums and [database value constraints](database.md#client-table). Both creation paths enforce the defaults and activation rules. Login and protected requests check current eligibility; owner blocking/unblocking and cooperation transitions remain separate tasks.
+Agreed on 2026-11-27. This contract fixes the status values, defaults, and guarded transitions for Client records. `v_web.models.client` implements the enums and [database value constraints](database.md#client-table). Both creation paths enforce the defaults and activation rules. Login and protected requests check current eligibility. Owner blocking and unblocking are implemented; cooperation transitions remain a separate task.
 
 ## Independent enum types
 
@@ -122,4 +122,10 @@ Credential, role, and verification storage is defined in the [authentication sto
 
 [Self-registration](registration.md) and [invitation acceptance](client-invitations.md#redemption) use `v_web.onboarding` in the token redemption transaction. A conditional `UPDATE` activates only a pending Client whose current email matches the token and whose linked client identity has both verification evidence and a password hash. A ready but blocked Client can complete onboarding without a Client update. Any other failed guard rolls back token consumption and identity changes.
 
-Neither flow creates a session. The private transition event is deferred to the history task; activation does not write an event yet.
+Neither flow creates a session. Activation events remain deferred to the history task.
+
+### Managing client access
+
+After running `uv run alembic upgrade head`, sign in as the owner and open `/owner/clients/{client_id}/access`. The page shows the target client's identity and current account status. Only submitting the displayed **Block account** or **Unblock account** form changes access. Its CSRF token is bound to the current owner session, client ID, and action.
+
+The owner session check reserves the SQLite writer before reading client readiness. A real transition writes `account_transition` (client ID, owner identity ID, previous/new account status, UTC time) in the same transaction as the status, timestamp, and any session revocation. Retrying an already-applied action leaves those records untouched. An unblocked client must sign in again after completing any outstanding onboarding.

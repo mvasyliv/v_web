@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Client account access | v_web{% endblock %}
+{% block heading %}Client account access{% endblock %}
+{% block content %}
+  <p>{{ client.name }} ({{ client.email }}): {{ client.account_status.value }}</p>
+  <form method="post" action="/owner/clients/{{ client.id }}/access/{{ action }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">{{ action|capitalize }} account</button>
+  </form>
+{% endblock %}

@@ -17,7 +17,7 @@ COOKIE_NAME = "v_web_session"
 
 
 @contextmanager
-def _session_store() -> Iterator[None]:
+def session_store() -> Iterator[None]:
     try:
         yield
     except SQLAlchemyError:
@@ -38,7 +38,7 @@ async def submit_login(request: Request, session: SessionDep, settings: Settings
     try:
         if not isinstance(email, str) or not isinstance(password, str):
             raise AuthenticationDenied
-        with _session_store():
+        with session_store():
             token = await run_in_threadpool(
                 login, session, email, password, request.cookies.get(COOKIE_NAME)
             )
@@ -57,7 +57,7 @@ async def submit_login(request: Request, session: SessionDep, settings: Settings
 @router.get("/account", response_class=HTMLResponse)
 def show_account(request: Request, session: SessionDep) -> Response:
     try:
-        with _session_store(), session.begin():
+        with session_store(), session.begin():
             principal = authenticate_activity(session, request.cookies.get(COOKIE_NAME))
     except AuthenticationDenied:
         return render(request, "login.html", {"error": "Please sign in."}, status_code=401)
@@ -66,7 +66,7 @@ def show_account(request: Request, session: SessionDep) -> Response:
 
 @router.post("/logout")
 def submit_logout(request: Request, session: SessionDep, settings: SettingsDep) -> Response:
-    with _session_store():
+    with session_store():
         logout(session, request.cookies.get(COOKIE_NAME))
     response = RedirectResponse("/login", status_code=303)
     response.delete_cookie(

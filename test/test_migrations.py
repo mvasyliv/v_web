@@ -11,7 +11,7 @@ def current_heads(engine: Engine) -> tuple[str, ...]:
         return MigrationContext.configure(connection).get_current_heads()
 
 
-APPLICATION_TABLES = {"client", "identity", "auth_session", "auth_token"}
+APPLICATION_TABLES = {"client", "identity", "auth_session", "auth_token", "account_transition"}
 
 
 def application_tables(engine: Engine) -> set[str]:
