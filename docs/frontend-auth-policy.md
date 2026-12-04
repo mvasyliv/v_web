@@ -34,6 +34,7 @@ Agreed on 2026-11-27. This document selects the first-version approach; it does 
 - Use generic errors for incorrect email/password combinations. Rate-limit login and email-based authentication flows; confirm exact limits before implementing them.
 - Client login requires `account_status = active` and current activation readiness under the [status policy](client-status-policy.md). Public registration and account claiming must never create owner privileges.
 - Resolve identity, roles, account restrictions, and record ownership on the server. Do not trust cookie contents, form fields, or hidden controls to assign these.
+- Apply role and ownership checks at the protected operation boundary. The owner may access owner-administrative routes; a client principal may access only a record whose `client_id` matches the principal, and a client may never perform owner actions.
 - Credentials, roles, and the mapping of authenticated identities to Client are stored as defined in the [authentication storage](auth-storage.md) contract. It does not move, duplicate, or replace the approved [Client fields](client-fields.md).
 
 ## Server-side session contract
@@ -72,6 +73,7 @@ Agreed on 2026-11-27. This document selects the first-version approach; it does 
 | Logout | Revoke the current server-side session and clear its cookie. Other devices remain signed in until their own expiry or revocation. |
 | Request a password-reset email | Do not change existing sessions or credentials. |
 | Complete a password reset | Revoke all existing sessions for that identity as part of the credential change; require fresh login, with no automatic sign-in. |
+| Complete a verified email change | Revoke all existing sessions for that identity in the same transaction as the address change; require fresh login, with no automatic sign-in. |
 | Block an account | Only the owner may set the account to `blocked`. Revoke its sessions and deny subsequent protected requests. Guarded owner unblocking does not revive old sessions. |
 | Erase a client/account | Revoke and remove the associated authentication material according to the retention policy; old cookies must not regain access. |
 | End cooperation | Preserve otherwise valid sessions and profile/history access, but enforce the separate order restrictions. |
@@ -100,7 +102,7 @@ Apply the approved [cooperation lifecycle policy](client-cooperation-policy.md).
 
 Password recovery uses 24-hour single-use `password_reset` tokens. Requesting recovery sends only to a known recoverable identity and is neutral to the visitor; completing reset changes the password, bumps `session_version`, revokes all sessions, and requires a fresh login. Login attempts and password-recovery requests are limited per client IP to 10 login attempts and 5 recovery requests per 15-minute sliding window.
 
-Verified email-change session handling still requires definition in [TASKS.md](../TASKS.md). The credential, role, session, and one-time-token tables are defined in the [authentication storage](auth-storage.md) contract and created by migration `0002_authentication`. Client input validation, including password length, is defined in the [client schemas](client-schemas.md). Client status values and registration defaults are approved in the [status policy](client-status-policy.md); implementation must preserve these and the approved field/lifecycle contracts.
+Verified email changes are not implemented yet, but their policy is fixed: only an authorized, 24-hour single-use verification flow may replace the canonical address, and success atomically revokes all sessions and requires fresh login. The credential, role, session, and one-time-token tables are defined in the [authentication storage](auth-storage.md) contract and created by migration `0002_authentication`. Client input validation, including password length, is defined in the [client schemas](client-schemas.md). Client status values and registration defaults are approved in the [status policy](client-status-policy.md); implementation must preserve these and the approved field/lifecycle contracts.
 
 ## Using login and logout
 

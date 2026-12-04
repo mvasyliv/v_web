@@ -61,6 +61,7 @@ Normal login still requires valid credentials and current account eligibility. A
 - Blocking revokes existing sessions under the [authentication policy](frontend-auth-policy.md). Unblocking does not restore revoked sessions or sign the client in automatically.
 - Preserve credentials, verification evidence, cooperation state, `cooperation_ended_at`, and orders when blocking or unblocking. Account restriction is not termination of cooperation or data erasure.
 - Verification, invitation redemption, password recovery, and cooperation reactivation must never remove an owner-imposed block.
+- A successful verified email change must not change account or cooperation status. It must keep the old address until verification succeeds, then atomically replace the canonical address, refresh verification evidence, revoke all sessions, and require fresh login.
 - No generic profile update or owner status dropdown may bypass the guarded activation flow. Other account transitions are not approved; in particular, the current email-change flow keeps the verified address until its replacement is verified rather than demoting an active account.
 - Apply an actual status change, any required session revocation, `updated_at`, and a minimal private transition event atomically. Authorized retries that make no state change must not rewrite timestamps or duplicate events. Token expiry and single-use checks still apply to activation requests.
 - A manual block has no automatic expiry in this version. Temporary login rate limits are separate controls and must not silently turn an account into `blocked`.
@@ -89,7 +90,7 @@ A "Yes" below means eligible only with valid credentials or a valid session, cur
 | `blocked` | `active` | No | No |
 | `blocked` | `ended` | No | No |
 
-All six combinations are valid persisted states. Owner operations retain their separate role and domain checks; a customer's state never grants or removes the owner's own authentication privileges.
+All six combinations are valid persisted states. Owner operations retain their separate role and domain checks; a customer's state never grants or removes the owner's own authentication privileges. Administrative account actions require the owner role. Client data access requires the owner role or an exact client-ID ownership match.
 
 ## Boundaries and acceptance examples
 
@@ -116,7 +117,7 @@ All six combinations are valid persisted states. Owner operations retain their s
 
 ## Remaining work
 
-Credential, role, and verification storage is defined in the [authentication storage](auth-storage.md) contract. Invitation redemption activates a pending, unblocked account as described in [client invitations](client-invitations.md#redemption). Rate-limit settings and verified-email-change session handling remain separate tasks in [TASKS.md](../TASKS.md). Input validation rules are defined in the [client schemas](client-schemas.md). Automatic cleanup of never-activated records must not be inferred from invitation/session expiry; any additional cleanup policy needs separate approval.
+Credential, role, and verification storage is defined in the [authentication storage](auth-storage.md) contract. Invitation redemption activates a pending, unblocked account as described in [client invitations](client-invitations.md#redemption). Verified email changes revoke all sessions after success and require fresh login; the email-change endpoints remain separate implementation work. Input validation rules are defined in the [client schemas](client-schemas.md). Automatic cleanup of never-activated records must not be inferred from invitation/session expiry; any additional cleanup policy needs separate approval.
 
 ## Implementation notes
 

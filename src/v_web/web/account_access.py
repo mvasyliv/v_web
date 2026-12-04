@@ -8,8 +8,9 @@ from sqlmodel import Session
 
 from v_web.account_access import set_client_block
 from v_web.database import SessionDep
-from v_web.models import AccountStatus, Client, IdentityRole
+from v_web.models import AccountStatus, Client
 from v_web.sessions import AuthenticationDenied, Principal, authenticate_activity
+from v_web.web.authorization import require_owner
 from v_web.web.security import PRIVATE_HEADERS, PrivateRoute
 from v_web.web.sessions import COOKIE_NAME, session_store
 from v_web.web.templating import render
@@ -27,8 +28,7 @@ def _owner_transaction(session: Session, request: Request) -> Iterator[Principal
             actor = authenticate_activity(session, token)
         except AuthenticationDenied:
             raise HTTPException(401, "Please sign in.", headers=PRIVATE_HEADERS) from None
-        if actor.role != IdentityRole.OWNER:
-            raise HTTPException(403, "Owner access required.", headers=PRIVATE_HEADERS)
+        require_owner(actor)
         yield actor
 
 

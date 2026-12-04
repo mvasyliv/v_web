@@ -74,7 +74,7 @@ def test_reset_changes_password_and_revokes_every_session(
     create_owner(session, email=OWNER, password=PASSWORD)
     login(session, OWNER, PASSWORD, None)
     login(session, OWNER, PASSWORD, None)
-    request = request_password_reset(session, OWNER, now=NOW)
+    request = request_password_reset(session, OWNER)
     assert request is not None
 
     response = web_client.post(

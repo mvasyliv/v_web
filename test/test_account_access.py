@@ -1,16 +1,29 @@
-import re
 import hmac
+import re
 from datetime import UTC, datetime
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import text
 from sqlmodel import select
 
-from v_web.models import AccountStatus, AuthSession, Client, CooperationStatus, Identity, IdentityRole
+from v_web.models import (
+    AccountStatus,
+    AuthSession,
+    Client,
+    CooperationStatus,
+    Identity,
+    IdentityRole,
+)
 from v_web.models.client import AccountTransition
 from v_web.owner import create_owner
 from v_web.passwords import hash_password
-from v_web.sessions import login
+from v_web.sessions import Principal, login
+from v_web.web.authorization import (
+    require_authenticated,
+    require_client_access,
+    require_owner,
+)
 from v_web.web.sessions import COOKIE_NAME
 
 PASSWORD = "Long test-only password"
@@ -162,3 +175,22 @@ def test_history_failure_rolls_back_block_and_revocation(web_client, session, ac
     with session.begin():
         assert session.get(Client, 1).account_status == AccountStatus.ACTIVE
     assert web_client.get("/account", headers={"Cookie": f"{COOKIE_NAME}={token}"}).status_code == 200
+
+
+def test_authorization_helpers_cover_owner_and_client_ownership():
+    owner = Principal(identity_id=1, role=IdentityRole.OWNER, client_id=None)
+    own_client = Principal(identity_id=2, role=IdentityRole.CLIENT, client_id=1)
+    other_client = Principal(identity_id=3, role=IdentityRole.CLIENT, client_id=2)
+
+    require_authenticated(owner)
+    require_owner(owner)
+    require_client_access(owner, client_id=999)
+    require_client_access(own_client, client_id=1)
+
+    with pytest.raises(HTTPException) as owner_error:
+        require_owner(other_client)
+    assert owner_error.value.status_code == 403
+
+    with pytest.raises(HTTPException) as cross_client_error:
+        require_client_access(other_client, client_id=1)
+    assert cross_client_error.value.status_code == 403

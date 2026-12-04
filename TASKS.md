@@ -50,8 +50,8 @@ _### 3. Add registration and access control
 - [x] Implement owner-only account blocking/unblocking, recomputing readiness on unblock and preserving cooperation state while revoking access as required. See [managing client access](docs/client-status-policy.md#managing-client-access).
 - [x] Add session-bound CSRF protection to state-changing forms and cookie-authenticated APIs, including pre-authentication forms; keep GET requests free of account/business mutations.
 - [x] Implement password recovery with expiring, single-use tokens and rate limits for authentication and email-sending endpoints; successful reset must revoke all sessions and require a fresh login._
-- [ ] Define how a verified email change affects sessions before implementing email edits.
-- [ ] Restrict administrative actions to the owner and client actions to the authenticated client's own records.
+- [x] Define how a verified email change affects sessions before implementing email edits.
+- [x] Restrict administrative actions to the owner and client actions to the authenticated client's own records.
 - [ ] Test cookie flags, login rotation, expiration boundaries, revocation, CSRF rejection, and authentication-store failures with an isolated database.
 - [ ] Test status enums/defaults, activation guards, blocking/unblocking, concurrent activation/blocking, and all independent account/cooperation combinations.
 
