@@ -1,6 +1,6 @@
-from datetime import UTC, datetime, timedelta
-import re
 import hmac
+import re
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,10 +8,18 @@ from sqlalchemy import text
 from sqlmodel import Session, select
 
 from v_web import sessions
-from v_web.models import AccountStatus, AuthSession, Client, CooperationStatus, Identity, IdentityRole
+from v_web.main import create_app
+from v_web.models import (
+    AccountStatus,
+    AuthSession,
+    Client,
+    CooperationStatus,
+    Identity,
+    IdentityRole,
+)
 from v_web.owner import create_owner
 from v_web.passwords import hash_password
-from v_web.settings import SettingsError, load_settings
+from v_web.settings import Settings, SettingsError, load_settings
 from v_web.tokens import digest_token, generate_token
 from v_web.web.sessions import COOKIE_NAME
 
@@ -86,6 +94,27 @@ def test_cookie_rotation_logout_and_device_isolation(web_client, session, owner)
     assert COOKIE_NAME not in web_client.cookies
     for token, status in [(first, 401), (second, 401), (generate_token(), 401), (other_device, 200)]:
         assert web_client.get("/account", headers={"Cookie": f"{COOKIE_NAME}={token}"}).status_code == status
+
+
+def test_secure_session_cookie_flags(engine, owner, email_sender):
+    application = create_app(
+        settings=Settings(base_url="https://localhost", email_backend="file"),
+        email_sender=email_sender,
+    )
+    with TestClient(
+        application,
+        base_url="https://localhost",
+        follow_redirects=False,
+    ) as client:
+        response = client.post("/login", data=FORM | login_form(client))
+
+    assert response.status_code == 303
+    session_cookie = next(
+        value for value in response.headers.get_list("set-cookie")
+        if value.lower().startswith(f"{COOKIE_NAME}=")
+    )
+    flags = {part.strip().lower() for part in session_cookie.split(";")[1:]}
+    assert flags == {"httponly", "secure", "path=/", "samesite=lax"}
 
 
 @pytest.mark.parametrize("limit", ["absolute", "idle"])

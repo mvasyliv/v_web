@@ -52,7 +52,7 @@ _### 3. Add registration and access control
 - [x] Implement password recovery with expiring, single-use tokens and rate limits for authentication and email-sending endpoints; successful reset must revoke all sessions and require a fresh login._
 - [x] Define how a verified email change affects sessions before implementing email edits.
 - [x] Restrict administrative actions to the owner and client actions to the authenticated client's own records.
-- [ ] Test cookie flags, login rotation, expiration boundaries, revocation, CSRF rejection, and authentication-store failures with an isolated database.
+- [x] Test cookie flags, login rotation, expiration boundaries, revocation, CSRF rejection, and authentication-store failures with an isolated database.
 - [ ] Test status enums/defaults, activation guards, blocking/unblocking, concurrent activation/blocking, and all independent account/cooperation combinations.
 
 ### 4. Complete the client lifecycle
