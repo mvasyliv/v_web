@@ -75,7 +75,16 @@ def csrf_for(browser, path):
     return hmac.digest(seed.encode("ascii"), message, "sha256").hex()
 
 
-def test_owner_block_and_unblock(web_client, session, accounts):
+@pytest.mark.parametrize("cooperation_status", list(CooperationStatus))
+def test_owner_block_and_unblock_preserve_cooperation(
+    web_client, session, accounts, cooperation_status
+):
+    cooperation_ended_at = ENDED if cooperation_status is CooperationStatus.ENDED else None
+    with session.begin():
+        client = session.get(Client, 1)
+        client.cooperation_status = cooperation_status
+        client.cooperation_ended_at = cooperation_ended_at
+
     devices = [login(session, EMAIL, PASSWORD, None) for _ in range(2)]
     sign_in(web_client, OWNER)
     with session.begin():
@@ -92,7 +101,7 @@ def test_owner_block_and_unblock(web_client, session, accounts):
                 client = session.get(Client, 1)
                 assert client.account_status == status
                 assert (client.cooperation_status, client.cooperation_ended_at) == (
-                    CooperationStatus.ENDED, ENDED
+                    cooperation_status, cooperation_ended_at
                 )
                 events = session.exec(select(AccountTransition).order_by(AccountTransition.id)).all()
                 assert len(events) == count

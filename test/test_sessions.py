@@ -196,6 +196,48 @@ def test_current_client_access_is_checked_on_every_request(web_client, session, 
         assert EMAIL not in denied.text and PASSWORD not in denied.text
 
 
+@pytest.mark.parametrize("account_status", list(AccountStatus))
+@pytest.mark.parametrize("cooperation_status", list(CooperationStatus))
+def test_login_eligibility_depends_only_on_account_status(
+    web_client, session, account_status, cooperation_status
+):
+    ended_at = START if cooperation_status is CooperationStatus.ENDED else None
+    with session.begin():
+        client = Client(
+            name="Client",
+            email="client@example.com",
+            account_status=account_status,
+            cooperation_status=cooperation_status,
+            cooperation_ended_at=ended_at,
+        )
+        session.add(client)
+        session.flush()
+        session.add(
+            Identity(
+                role=IdentityRole.CLIENT,
+                client_id=client.id,
+                email_verified_at=START,
+                password_hash=hash_password(PASSWORD),
+            )
+        )
+
+    web_client.base_url = "https://testserver"
+    response = web_client.post(
+        "/login",
+        data={
+            "email": "client@example.com",
+            "password": PASSWORD,
+            **login_form(web_client),
+        },
+    )
+    expected_status = 303 if account_status is AccountStatus.ACTIVE else 401
+    assert response.status_code == expected_status
+    session.refresh(client)
+    assert client.account_status is account_status
+    assert client.cooperation_status is cooperation_status
+    assert client.cooperation_ended_at == ended_at
+
+
 def test_stale_login_cannot_rotate_or_issue_after_concurrent_reset(session, engine, owner, monkeypatch):
     old_token = sessions.login(session, EMAIL, PASSWORD, None)
     verify = sessions.verify_password

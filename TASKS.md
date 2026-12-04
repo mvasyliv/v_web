@@ -53,7 +53,7 @@ _### 3. Add registration and access control
 - [x] Define how a verified email change affects sessions before implementing email edits.
 - [x] Restrict administrative actions to the owner and client actions to the authenticated client's own records.
 - [x] Test cookie flags, login rotation, expiration boundaries, revocation, CSRF rejection, and authentication-store failures with an isolated database.
-- [ ] Test status enums/defaults, activation guards, blocking/unblocking, concurrent activation/blocking, and all independent account/cooperation combinations.
+- [x] Test status enums/defaults, activation guards, blocking/unblocking, concurrent activation/blocking, and all independent account/cooperation combinations._
 
 ### 4. Complete the client lifecycle
 
