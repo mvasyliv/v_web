@@ -133,3 +133,12 @@ class ClientRead(SQLModel):
     created_at: datetime
     updated_at: datetime
     cooperation_ended_at: datetime | None
+
+
+class ClientPage(SQLModel):
+    """A page of client records and the total matching record count."""
+
+    items: list[ClientRead]
+    total: int
+    page: int
+    page_size: int

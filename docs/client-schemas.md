@@ -10,12 +10,15 @@ Agreed on 2026-11-27. The schemas live in `v_web.schemas`; email normalization l
 | `ClientCreate` | Owner-created clients | `name`, `email`, optional `phone` and `company`; no password, because the client sets it through the invitation flow |
 | `ClientUpdate` | Partial profile edits by the client or owner | Optional `name`, `phone`, and `company` |
 | `ClientRead` | Client data returned to authorized readers | All [Client fields](client-fields.md): `id`, profile fields, both statuses, and the three UTC timestamps |
+| `ClientPage` | Owner client-list response | `items` (`ClientRead` records), `total`, `page`, and `page_size` |
 
 `ClientRegistration` and `ClientCreate` are separate classes that share a private base; neither is a subclass of the other.
 
 - Request schemas reject unknown fields, including IDs, statuses, timestamps, roles, verification flags, and password hashes. The server assigns these values; lifecycle and status changes use dedicated operations.
 - `ClientUpdate` does not accept `email`. Email changes require the separate verified email-change flow from the [email policy](client-email-policy.md). That flow remains unimplemented, but its successful-session effect is approved.
 - `ClientRead` contains no credential, token, verification, or role fields and ignores such attributes on its source object. Do not return `ClientRead` from public self-registration; that endpoint must give the neutral acknowledgment required by the email policy.
+
+The owner may list clients at `GET /owner/clients`, optionally filtering by `cooperation_status=active|ended` and using `page` (default `1`) and `page_size` (default `20`, maximum `100`). The response uses `ClientPage`, orders records by ID, and reports the total matching the filter. `GET /owner/clients/{client_id}` returns one `ClientRead`; authenticated clients use `GET /clients/me` for their own profile.
 
 ## Validation rules
 

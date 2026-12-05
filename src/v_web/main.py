@@ -9,11 +9,12 @@ from v_web.logging_filters import install_token_redaction
 from v_web.mail import EmailSender, build_email_sender
 from v_web.settings import Settings, load_settings
 from v_web.web.account_access import router as account_access_router
+from v_web.web.client_profile import router as client_profile_router
 from v_web.web.csrf import require_csrf
 from v_web.web.invitation import router as invitation_router
-from v_web.web.registration import router as registration_router
 from v_web.web.password_recovery import router as password_recovery_router
 from v_web.web.rate_limit import require_rate_limit
+from v_web.web.registration import router as registration_router
 from v_web.web.security import request_validation_error_handler
 from v_web.web.sessions import router as session_router
 
@@ -60,6 +61,7 @@ def create_app(
     application.include_router(invitation_router)
     application.include_router(session_router)
     application.include_router(account_access_router)
+    application.include_router(client_profile_router)
     application.include_router(password_recovery_router)
     return application
 

@@ -1,3 +1,9 @@
-from v_web.schemas.client import ClientCreate, ClientRead, ClientRegistration, ClientUpdate
+from v_web.schemas.client import (
+    ClientCreate,
+    ClientPage,
+    ClientRead,
+    ClientRegistration,
+    ClientUpdate,
+)
 
-__all__ = ["ClientCreate", "ClientRead", "ClientRegistration", "ClientUpdate"]
+__all__ = ["ClientCreate", "ClientPage", "ClientRead", "ClientRegistration", "ClientUpdate"]

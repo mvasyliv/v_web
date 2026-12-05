@@ -57,7 +57,7 @@ _### 3. Add registration and access control
 
 ### 4. Complete the client lifecycle
 
-- [ ] Add owner access to client details and a paginated client list with cooperation-status filtering; add a client's own-profile endpoint.
+- [x] Add owner access to client details and a paginated client list with cooperation-status filtering; add a client's own-profile endpoint.
 - [ ] Allow clients to edit approved profile fields and owners to edit authorized client fields; protect roles and statuses, and re-verify changed email addresses.
 - [ ] Implement ending cooperation after the Order table is available; enforce the no-open-orders rule, record the end time, and preserve order references rather than deleting the client record implicitly.
 - [ ] Implement owner-only reactivation and private lifecycle event history, preserving the retained Client and handling repeated requests safely.
