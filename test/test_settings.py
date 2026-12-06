@@ -11,6 +11,17 @@ def test_defaults_are_a_safe_local_development_setup() -> None:
     assert settings.base_url == DEFAULT_BASE_URL
     assert settings.email_backend == "file"
     assert settings.outbox_dir == Path("data/outbox")
+    assert settings.erasure_enabled is False
+
+
+@pytest.mark.parametrize(("value", "expected"), [("0", False), ("1", True)])
+def test_erasure_setting_is_explicitly_configured(value: str, expected: bool) -> None:
+    assert load_settings({"V_WEB_ERASURE_ENABLED": value}).erasure_enabled is expected
+
+
+def test_invalid_erasure_setting_is_rejected() -> None:
+    with pytest.raises(SettingsError, match="V_WEB_ERASURE_ENABLED"):
+        load_settings({"V_WEB_ERASURE_ENABLED": "yes"})
 
 
 def test_environment_values_are_loaded_and_normalized() -> None:

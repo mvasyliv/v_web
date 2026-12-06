@@ -32,7 +32,7 @@ This document defines the approved profile and lifecycle fields for Client. Cred
 
 ## Decisions still pending
 
-No verified-email-change policy remains pending: successful verification revokes all sessions and requires fresh login. The email-change endpoints and token purpose are still implementation work. Credential/role storage and the identity-to-Client mapping are defined in the [authentication storage](auth-storage.md) contract, and the session mechanism follows the [frontend and authentication policy](frontend-auth-policy.md).
+Verified email changes revoke all sessions and require fresh login after successful verification. The email-change endpoints use a dedicated single-use token purpose. Credential/role storage and the identity-to-Client mapping are defined in the [authentication storage](auth-storage.md) contract, and the session mechanism follows the [frontend and authentication policy](frontend-auth-policy.md).
 
 Request validation rules and response fields are defined in the [client schemas](client-schemas.md).
 

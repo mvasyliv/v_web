@@ -1,5 +1,6 @@
 import argparse
 import getpass
+import os
 import sys
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -11,6 +12,7 @@ from sqlmodel import Session
 
 from v_web.database import create_database_engine, get_database_path
 from v_web.email_address import InvalidEmailError
+from v_web.erasure import count_due_clients, erase_due_clients
 from v_web.invitation import (
     ClientInvitationError,
     InvitationRequest,
@@ -73,6 +75,21 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     resend.add_argument("--email", required=True, help="Email of the unclaimed client.")
+    cleanup = commands.add_parser(
+        "erase-due-clients",
+        allow_abbrev=False,
+        help="Preview or erase clients past the approved retention deadline.",
+        description=(
+            "Preview due clients by default. Pass --apply only after legal retention "
+            "review and backup/restore safeguards are configured, and set "
+            "V_WEB_ERASURE_ENABLED=1."
+        ),
+    )
+    cleanup.add_argument(
+        "--apply",
+        action="store_true",
+        help="Erase all currently due clients; the operation is transactional.",
+    )
     return parser
 
 
@@ -196,6 +213,26 @@ def _resend_invitation(arguments: argparse.Namespace) -> str:
     )
 
 
+def _erase_due_clients(arguments: argparse.Namespace) -> str:
+    if arguments.apply and os.environ.get("V_WEB_ERASURE_ENABLED", "0") != "1":
+        raise CommandError(
+            "Erasure is disabled. Complete the legal-retention and backup/restore "
+            "review, then set V_WEB_ERASURE_ENABLED=1."
+        )
+    database_path = _require_database()
+    with _database_session(database_path) as session, session.begin():
+        if arguments.apply:
+            due = count_due_clients(session)
+            erased = erase_due_clients(session)
+            remaining = due - erased
+            return (
+                f"Erased {erased} of {due} due client record(s); "
+                f"{remaining} remain pending recheck."
+            )
+        due = count_due_clients(session)
+    return f"{due} client record(s) are due for erasure; no data was changed."
+
+
 def _run_create_owner(arguments: argparse.Namespace) -> str:
     database_path = _require_database()
     password = _read_password(arguments.password_stdin)
@@ -210,8 +247,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             message = _run_create_owner(arguments)
         elif arguments.command == "create-client":
             message = _create_client(arguments)
-        else:
+        elif arguments.command == "resend-invitation":
             message = _resend_invitation(arguments)
+        else:
+            message = _erase_due_clients(arguments)
     except (
         CommandError,
         OwnerCreationError,

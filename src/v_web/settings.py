@@ -34,6 +34,7 @@ class Settings:
     smtp_password: str | None = field(default=None, repr=False)
     smtp_security: str = "starttls"
     allow_local_http_cookie: bool = False
+    erasure_enabled: bool = False
 
     def __post_init__(self) -> None:
         _validate_base_url(self.base_url)
@@ -119,6 +120,9 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
     local_cookie = source.get("V_WEB_ALLOW_LOCAL_HTTP_COOKIE", "0")
     if local_cookie not in {"0", "1"}:
         raise SettingsError("V_WEB_ALLOW_LOCAL_HTTP_COOKIE must be 0 or 1.")
+    erasure_enabled = source.get("V_WEB_ERASURE_ENABLED", "0")
+    if erasure_enabled not in {"0", "1"}:
+        raise SettingsError("V_WEB_ERASURE_ENABLED must be 0 or 1.")
     return Settings(
         base_url=base_url,
         allow_local_http_cookie=local_cookie == "1",
@@ -130,4 +134,5 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         smtp_username=_optional(source, "V_WEB_SMTP_USERNAME"),
         smtp_password=_optional(source, "V_WEB_SMTP_PASSWORD"),
         smtp_security=source.get("V_WEB_SMTP_SECURITY", "starttls").strip().lower(),
+        erasure_enabled=erasure_enabled == "1",
     )

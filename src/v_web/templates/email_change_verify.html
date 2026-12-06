@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Confirm email change{% endblock %}
+{% block content %}
+<h1>Confirm email change</h1>
+<form method="post" action="/email-change/verify">
+  <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/email-change/verify') }}">
+  <input type="hidden" name="token" value="{{ token }}">
+  <button type="submit">Confirm new email address</button>
+</form>
+{% endblock %}

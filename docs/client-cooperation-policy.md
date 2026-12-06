@@ -1,6 +1,6 @@
 # Client cooperation lifecycle
 
-Agreed on 2026-11-27. This document defines behavior only; the database, endpoints, pages, and retention jobs remain unimplemented.
+Agreed on 2026-11-27. Ending and reactivating cooperation are implemented as owner-only operations; both changes are recorded in private lifecycle history. Retention and erasure jobs remain pending.
 
 ## Approved decisions
 
@@ -17,9 +17,11 @@ Agreed on 2026-11-27. This document defines behavior only; the database, endpoin
 
 - The owner performs lifecycle changes through authorized operations, not unrestricted profile edits.
 - Ending cooperation requires that no non-terminal orders exist. If any remain open, reject the operation with an explanation for the authorized owner; leave the client and orders unchanged.
-- On a successful end, atomically set `cooperation_status` to `ended`, set `cooperation_ended_at` to the server's current UTC time, update `updated_at`, and record the transition in private lifecycle history. Do not change `account_status`, credentials, or order records.
+- `POST /owner/clients/{client_id}/cooperation/end` performs the operation. It runs in the owner-authenticated writer transaction, checks for `new` or `in_progress` Orders, and rejects with HTTP 409 if any are found.
+- On a successful end, atomically set `cooperation_status` to `ended`, set `cooperation_ended_at` to the server's current UTC time, update `updated_at`, and record one `cooperation_transition` event. Do not change `account_status`, credentials, or order records.
 - Repeating an already-completed end operation is idempotent: preserve the original end time, retention deadline, and history event.
-- Owner-authorized reactivation atomically sets `cooperation_status` to `active` on the same retained Client, clears `cooperation_ended_at`, updates `updated_at`, and records a separate history event. A repeat reactivation must not modify timestamps or create another transition event.
+- `POST /owner/clients/{client_id}/cooperation/reactivate` performs owner-authorized reactivation. It atomically sets `cooperation_status` to `active` on the same retained Client, clears `cooperation_ended_at`, updates `updated_at`, and records a separate history event. The confirmation form is private and CSRF-protected.
+- A repeat reactivation must not modify timestamps or create another transition event.
 - Past end and reactivation events remain in private history while the related personal data is retained. Record only the necessary client/actor references, transition, and UTC time. These are runtime application records, not entries containing client information in the repository's `WORK_LOG.md`.
 - Reactivation does not remove an independent account block or bypass email verification. An erased Client cannot be reactivated.
 - Profile edits, email changes, registration attempts, invitations, password recovery, and ordinary login must not reactivate cooperation.
@@ -44,7 +46,42 @@ Use the separate enums in the approved [Client status policy](client-status-poli
 - Earlier erasure requests require verified identity and owner review. A request is separate from ending cooperation and must not silently cancel orders or be ignored because an order is open; assess outstanding obligations and the data actually required.
 - Document applicable legal retention obligations, the specific data they cover, access restrictions, and expiry or review dates before collecting real client data. A legal exception must not become a reason to keep the entire profile indefinitely.
 
-The 24-month period is a product decision, not a legal-compliance determination. Required document-retention periods and backup procedures must be established before public use.
+The 24-month period is a product decision, not a legal-compliance determination. It does not replace a legally required retention period, and no such exception has been approved for this application. The operator must not collect real client data until the legal review and the backup/restore configuration below are completed for the actual operation.
+
+### Legal-retention register
+
+Before collecting real data, obtain jurisdiction-specific review for the actual operator and service. Record each approved exception separately with:
+
+- the exact record category and fields retained (not "the client profile");
+- the applicable legal citation and the obligation or purpose it supports;
+- the retention trigger, duration, and fixed expiry or review date;
+- who may access the retained records and the safeguards applied;
+- the person approving the entry and the date of the review.
+
+Do not treat a possible or generic obligation as an approved exception. Restrict retained records to the minimum required, separate them from the functioning client account where practicable, and delete or review them on the documented date. If no exception is approved for a data category, apply the ordinary erasure policy. This register is a deployment prerequisite, not legal advice.
+
+### Erasure-request verification
+
+- `POST /clients/me/erasure` accepts a request only through the authenticated client's own account, with verified-email evidence present. The state-changing form is CSRF-protected and stores at most one pending request per client.
+- If the client cannot access the account, use a separately reviewed identity-verification process that proves control of the current verified address or otherwise verifies identity; do not treat an unverified email or a request from an unrelated person as sufficient.
+- `GET /owner/clients/erasure-requests` lists pending requests for the owner, and `GET /owner/clients/erasure-requests/{client_id}` presents a private review with linked-order counts. The owner must review identity, outstanding obligations, and the legal-retention register before using the CSRF-protected approval action.
+- Erase data not covered by an approved exception. For data that is covered, retain only the listed fields in a restricted location until the recorded expiry/review date. Do not deny or indefinitely delay the whole request because one record category must be retained.
+- The owner approval removes the pending request as part of the same transaction that erases the live client data. No per-client completion audit is retained by this application after erasure, to avoid keeping linkable personal data; any legally required audit record must first be included in the approved retention register.
+- A failed database transaction leaves the request and all client data intact so it can be reviewed and retried. The retention command reports only counts, never client identifiers or addresses.
+
+The authenticated in-account request path is implemented. An assisted request path for clients who cannot access their account is not implemented and requires a separately reviewed identity-verification process. This document does not authorize an unverified email-only deletion flow.
+
+### Backup expiry and restoration
+
+Before real data is stored, select and document the backup system and its maximum retention period, backup frequency, encryption, access controls, expiry behavior, and restoration owner. Configure a finite maximum lifetime for every backup copy and verify that expiry removes copies and sidecars from all configured storage locations.
+
+Process a verified erasure against the live system promptly, but do not claim that the data has disappeared from backups until every backup containing it has expired or has itself been securely purged. Document the expected final backup-expiry date for each erasure. Keep any erasure tombstone or replay record only as long as needed to prevent a restore from reintroducing erased data, and include that record in the legal-retention review because it may remain linkable to a person.
+
+Restore backups only into an isolated environment. Before making a restored system available, replay all applicable erasures and post-backup security/revocation changes, verify the result, and record the verification. If the operator cannot maintain a lawful, sufficiently protected erasure-replay record, do not restore a backup containing erased data to a live environment; wait for its documented expiry or purge it.
+
+The exact backup lifetime, provider controls, and replay mechanism are not yet selected. Those values must be confirmed and tested against the chosen provider before the lifecycle task or production readiness can be marked complete. Erasure execution is disabled by default; the operator may set `V_WEB_ERASURE_ENABLED=1` only after confirming the legal-retention register, a finite backup lifetime, and the tested erasure replay/restore process. This code does not erase external backup copies or implement legal exceptions; if an applicable exception exists, do not enable cleanup until that specific retention is implemented and reviewed.
+
+The operator command `v-web erase-due-clients` is a read-only preview. Run `V_WEB_ERASURE_ENABLED=1 v-web erase-due-clients --apply` to erase all due records in one transaction. Schedule the command through the deployment's reviewed scheduler; the application does not start a background scheduler. The command can be run again after a failure because a failed transaction rolls back every deletion. The same setting gates owner approval of early-erasure requests.
 
 ## Erasure and identity boundaries
 
@@ -78,4 +115,4 @@ The 24-month period is a product decision, not a legal-compliance determination.
 
 ## Remaining work
 
-Legal retention exceptions and backup procedures remain explicit tasks in [TASKS.md](../TASKS.md). Credential and session storage is defined in the [authentication storage](auth-storage.md) contract, including the order in which authentication data is removed before a Client is erased. Client states and defaults are approved in the [status policy](client-status-policy.md), order fields and transitions in the [order policy](order-policy.md), and the frontend/session mechanism in the [authentication policy](frontend-auth-policy.md). Database/API/UI implementation and enforcement of these policies are still pending.
+The retention register and backup/restore safeguards above define the required process, but applicable legal exceptions and provider-specific expiry/replay settings remain explicit tasks in [TASKS.md](../TASKS.md); do not collect real client data until they are confirmed and tested. Credential and session storage is defined in the [authentication storage](auth-storage.md) contract, including the order in which authentication data is removed before a Client is erased. Client states and defaults are approved in the [status policy](client-status-policy.md), order fields and transitions in the [order policy](order-policy.md), and the frontend/session mechanism in the [authentication policy](frontend-auth-policy.md). Retention/erasure jobs also remain pending.

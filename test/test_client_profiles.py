@@ -1,9 +1,13 @@
+import hmac
+import re
 from datetime import UTC, datetime
 
 import pytest
+from sqlmodel import select
 
 from v_web.models import (
     AccountStatus,
+    AuthSession,
     Client,
     CooperationStatus,
     Identity,
@@ -56,6 +60,22 @@ def principals(session):
 
 def _request_with_token(web_client, path: str, token: str):
     return web_client.get(path, headers={"Cookie": f"{COOKIE_NAME}={token}"})
+
+
+def _mutation_headers(web_client, token: str, method: str, path: str):
+    response = web_client.get("/register")
+    assert response.status_code == 200
+    csrf_seed = web_client.cookies.get("v_web_local_csrf")
+    assert csrf_seed is not None
+    proof = hmac.digest(
+        csrf_seed.encode("ascii"),
+        f"csrf:v1:{token}:{method}:{path}".encode(),
+        "sha256",
+    ).hex()
+    return {
+        "Cookie": f"{COOKIE_NAME}={token}; v_web_local_csrf={csrf_seed}",
+        "X-CSRF-Token": proof,
+    }
 
 
 def test_owner_can_list_clients_with_pagination_and_cooperation_filter(
@@ -157,3 +177,94 @@ def test_client_can_read_only_own_profile(web_client, principals):
         web_client, "/clients/me", principals["client2"]
     ).json()["email"] == CLIENT_EMAILS[1]
     assert _request_with_token(web_client, "/clients/me", principals["owner"]).status_code == 403
+
+
+def test_client_and_owner_can_update_allowed_profile_fields(web_client, principals):
+    client_headers = _mutation_headers(
+        web_client, principals["client1"], "PATCH", "/clients/me"
+    )
+    own_update = web_client.patch(
+        "/clients/me",
+        json={"name": " Updated Client ", "phone": " 555-0123 ", "company": ""},
+        headers=client_headers,
+    )
+    assert own_update.status_code == 200
+    assert own_update.json()["name"] == "Updated Client"
+    assert own_update.json()["phone"] == "555-0123"
+    assert own_update.json()["company"] is None
+    assert own_update.json()["account_status"] == "active"
+
+    owner_headers = _mutation_headers(
+        web_client, principals["owner"], "PATCH", "/owner/clients/1"
+    )
+    owner_update = web_client.patch(
+        "/owner/clients/1",
+        json={"name": "Owner Updated"},
+        headers=owner_headers,
+    )
+    assert owner_update.status_code == 200
+    assert owner_update.json()["name"] == "Owner Updated"
+
+    protected_fields = web_client.patch(
+        "/owner/clients/1",
+        json={"account_status": "blocked"},
+        headers=_mutation_headers(
+            web_client, principals["owner"], "PATCH", "/owner/clients/1"
+        ),
+    )
+    assert protected_fields.status_code == 422
+
+
+def test_owner_email_change_request_commits_within_authorized_transaction(
+    web_client, principals, email_sender
+):
+    path = "/owner/clients/1/email-change"
+    response = web_client.post(
+        path,
+        data={"email": "new-client@example.com"},
+        headers=_mutation_headers(web_client, principals["owner"], "POST", path),
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/owner/clients/1"
+    assert email_sender.messages[-1]["To"] == "new-client@example.com"
+
+
+def test_client_can_verify_email_change_from_confirmation_form(
+    web_client, principals, email_sender, session
+):
+    path = "/clients/me/email-change"
+    request_response = web_client.post(
+        path,
+        data={"email": "verified-client@example.com"},
+        headers=_mutation_headers(web_client, principals["client1"], "POST", path),
+    )
+    assert request_response.status_code == 303
+    change_token = email_sender.token()
+
+    seed = web_client.cookies.get("v_web_local_csrf")
+    response = web_client.get(
+        f"/email-change/verify?token={change_token}",
+        headers={
+            "Cookie": f"{COOKIE_NAME}={principals['client1']}; v_web_local_csrf={seed}"
+        },
+    )
+    assert response.status_code == 200
+    match = re.search(r'name="csrf_token" value="([0-9a-f]+)"', response.text)
+    assert match is not None
+
+    verified = web_client.post(
+        "/email-change/verify",
+        data={"token": change_token, "csrf_token": match.group(1)},
+        headers={
+            "Cookie": f"{COOKIE_NAME}={principals['client1']}; v_web_local_csrf={seed}"
+        },
+    )
+    assert verified.status_code == 303
+    identity = session.exec(select(Identity).where(Identity.client_id == 1)).one()
+    assert identity.session_version == 2
+    assert all(
+        auth_session.revoked_at is not None
+        for auth_session in session.exec(
+            select(AuthSession).where(AuthSession.identity_id == identity.id)
+        )
+    )

@@ -541,6 +541,7 @@ def test_token_purpose_values() -> None:
     assert [purpose.value for purpose in AuthTokenPurpose] == [
         "invitation",
         "email_verification",
+        "email_change",
         "password_reset",
     ]
 
@@ -548,7 +549,7 @@ def test_token_purpose_values() -> None:
 def test_unknown_token_purpose_is_rejected(engine: Engine) -> None:
     identity_id = add_identity(engine)
     with pytest.raises(IntegrityError, match="ck_auth_token_purpose"):
-        add_token(engine, identity_id, purpose="email_change")
+        add_token(engine, identity_id, purpose="unsupported")
 
 
 def test_token_requires_an_existing_identity(engine: Engine) -> None:

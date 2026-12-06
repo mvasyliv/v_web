@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Client erasure requests | v_web{% endblock %}
+{% block heading %}Client erasure requests{% endblock %}
+{% block content %}
+  {% if requests %}
+    <ul>
+      {% for erasure_request, client in requests %}
+        <li>
+          {{ client.name }} ({{ client.email }}) —
+          requested {{ erasure_request.requested_at }}
+          <a href="/owner/clients/erasure-requests/{{ client.id }}">Review</a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>There are no pending client erasure requests.</p>
+  {% endif %}
+{% endblock %}

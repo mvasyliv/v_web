@@ -1,6 +1,6 @@
 # Order fields and lifecycle
 
-Agreed on 2026-11-27. This is a field and behavior contract; the SQLModel tables, migrations, endpoints, and pages remain unimplemented.
+Agreed on 2026-11-27, with the Project contract confirmed on 2026-12-06. Project and Order models and migrations exist; order request schemas, routes, and pages remain unimplemented.
 
 ## First-delivery scope
 
@@ -9,6 +9,12 @@ An order is a private request for work from an authenticated client. It may conc
 The first version has no budget, deadline, or online-payment fields or workflows. It covers submission, private reads, and the status actions below. General editing of submitted order content and reassignment to another client are not approved by this agreement.
 
 Selecting a Project does not replace the required request description, create a new Project, or make the order public. Order status and portfolio development status are independent.
+
+## Project contract
+
+The first Project record contains `id`, `title`, `description`, `status`, `visibility`, `created_at`, and `updated_at`. `status` is `ongoing` or `completed`; `visibility` is `public` or `hidden`. Both status and visibility must be explicitly supplied when creating a Project; no implicit defaults are chosen. Title and description must be non-blank.
+
+Hiding a Project changes only its visibility and does not affect linked Orders. Deleting a Project referenced by an Order is restricted by the database foreign key; it must not cascade-delete Orders. Public portfolio rendering and owner Project-management routes remain later work.
 
 ## Field contract
 
@@ -73,9 +79,9 @@ Cancellation changes status; it does not delete the order. Reopening preserves i
 
 ## Project dependency and privacy
 
-- Create and migrate the Client and Project tables before the Order migration introduces its foreign keys. Do not add an unconstrained Project ID or a reference to a table that does not exist.
+- The Client and Project tables are created before the Order table introduces its foreign keys. Do not add an unconstrained Project ID or a reference to a table that does not exist.
 - Public portfolio pages can remain a later milestone; an empty Project table still permits standalone orders.
-- Define Project visibility and deletion rules with that table. Removing or hiding a Project must not cascade-delete its orders, and changing an order's status must not change the Project's development status.
+- Hiding a Project does not affect its Orders; deleting a referenced Project is rejected. Changing an Order's status does not change the Project's development status.
 - Orders, descriptions, and status history remain private to the owning client and authorized site owner, even when linked to a public Project. The public visitor-support assistant must not receive them.
 - Apply the approved client retention/erasure policy to identifiable order information and history. Linking an order to a portfolio Project does not justify keeping private client data beyond that policy.
 
@@ -101,4 +107,4 @@ Cancellation changes status; it does not delete the order. Reopening preserves i
 
 ## Remaining work
 
-Project fields and visibility/deletion rules and precise input limits remain separate decisions in [TASKS.md](../TASKS.md). Credential/role storage is defined in the [authentication storage](auth-storage.md) contract. Client status values and defaults follow the [status policy](client-status-policy.md); the frontend and session mechanism follow the [frontend and authentication policy](frontend-auth-policy.md). Schema, API, UI, and automated enforcement of the approved order rules are still pending.
+Project fields and visibility/deletion rules are implemented as the contract above; precise request input limits remain to be set with the Order schemas. Credential/role storage is defined in the [authentication storage](auth-storage.md) contract. Client status values and defaults follow the [status policy](client-status-policy.md); the frontend and session mechanism follow the [frontend and authentication policy](frontend-auth-policy.md). Order request/response schemas, submission, private reads, status actions, and pages remain pending.

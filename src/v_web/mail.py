@@ -140,6 +140,27 @@ def build_password_reset_message(
     return message
 
 
+def build_email_change_message(
+    settings: Settings, *, email: str, token: str
+) -> EmailMessage:
+    link = f"{settings.base_url}/email-change/verify?token={token}"
+    message = EmailMessage()
+    message["Subject"] = "Confirm your new v_web email address"
+    message["From"] = settings.email_from
+    message["To"] = email
+    body = (
+        "A change to the email address on your v_web client account was requested.\n\n"
+        "To confirm that this address belongs to you, open the link below:\n\n"
+        f"{link}\n\n"
+        "The link expires 24 hours after it was sent and works only once. Opening "
+        "it does not change your address or revoke sessions until you submit the "
+        "confirmation form.\n\n"
+        "If you did not request this change, ignore this message.\n"
+    )
+    message.set_content(body, cte="7bit" if _fits_7bit(body) else None)
+    return message
+
+
 def _send_quietly(
     sender: EmailSender, message_factory: Callable[[], EmailMessage], kind: str
 ) -> None:
@@ -186,4 +207,15 @@ def send_password_reset_email(
         sender,
         lambda: build_password_reset_message(settings, email=email, token=token),
         "Password reset",
+    )
+
+
+def send_email_change_email(
+    sender: EmailSender, settings: Settings, *, email: str, token: str
+) -> None:
+    """Send the email-change link without logging the address or token."""
+    _send_quietly(
+        sender,
+        lambda: build_email_change_message(settings, email=email, token=token),
+        "Email change",
     )

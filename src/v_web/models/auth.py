@@ -20,6 +20,7 @@ class IdentityRole(StrEnum):
 class AuthTokenPurpose(StrEnum):
     INVITATION = "invitation"
     EMAIL_VERIFICATION = "email_verification"
+    EMAIL_CHANGE = "email_change"
     PASSWORD_RESET = "password_reset"
 
 

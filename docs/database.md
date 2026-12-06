@@ -99,6 +99,16 @@ Do not call `metadata.create_all()` in application code; use Alembic to create o
 
 SQLite's `lower()` and `trim()` handle only ASCII letters and spaces, so the email check is a partial backstop. The shared normalization function from the [email policy](client-email-policy.md) remains authoritative. Text length limits are enforced by the [client schemas](client-schemas.md#validation-rules), not by the table.
 
+### Project, Order, and cooperation transition tables
+
+The `project` table stores a non-blank title and description, a required `ongoing`/`completed` status, a required `public`/`hidden` visibility, and UTC creation/update times. The approved contract and hide/delete rules are in [order policy](order-policy.md#project-contract). A referenced Project cannot be deleted because `order.project_id` uses `ON DELETE RESTRICT`.
+
+The `order` table stores a required Client reference, an optional Project reference, non-blank title and description, status (`new`, `in_progress`, `completed`, or `cancelled`), UTC creation/update times, and `closed_at`. `client_id` and `project_id` use `ON DELETE RESTRICT` so neither Client nor Project deletion silently cascades through Orders. A check constraint requires `closed_at` to be null for open statuses and set for closed statuses. Request validation and status transitions belong to the still-pending Order schemas and services.
+
+The `cooperation_transition` table records the Client, owner identity, previous and new cooperation statuses, and UTC occurrence time. It is private lifecycle history and cascades with the Client only as part of explicit erasure.
+
+The `erasure_request` table stores at most one pending request per Client and its UTC request time. It is created by an authenticated client with verified email evidence and is visible only to the owner. Successful approval deletes this request together with the Client; it is not a permanent per-client erasure audit.
+
 The model assigns `created_at` and `updated_at` on creation; `updated_at` changes whenever SQLAlchemy emits an `UPDATE` for the row. Status transitions, session revocation, and lifecycle history are service responsibilities and are not enforced by the table alone. Credential, role, and identity fields are intentionally absent from `client`; they live in the separate `identity` table described below.
 
 ### Authentication tables

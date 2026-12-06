@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Review client erasure | v_web{% endblock %}
+{% block heading %}Review client erasure{% endblock %}
+{% block content %}
+  <p>Client: {{ client.name }} ({{ client.email }})</p>
+  <p>Request received: {{ erasure_request.requested_at }}</p>
+  <p>Order records: {{ order_count }}; open orders: {{ open_order_count }}.</p>
+  <p>Review identity, outstanding obligations, and any approved legal-retention exception before approving. Approval permanently removes the client and all linked order, authentication, and lifecycle data. Backup copies are subject to the configured expiry and restore procedure.</p>
+  <form method="post" action="/owner/clients/erasure-requests/{{ client.id }}/approve">
+    <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/owner/clients/erasure-requests/' ~ client.id ~ '/approve') }}">
+    <button type="submit" {% if not settings.erasure_enabled %}disabled{% endif %}>Approve and permanently erase</button>
+  </form>
+  {% if not settings.erasure_enabled %}
+    <p>Erasure is disabled until retention and backup safeguards are configured.</p>
+  {% endif %}
+{% endblock %}

@@ -15,7 +15,7 @@ Agreed on 2026-11-27. The schemas live in `v_web.schemas`; email normalization l
 `ClientRegistration` and `ClientCreate` are separate classes that share a private base; neither is a subclass of the other.
 
 - Request schemas reject unknown fields, including IDs, statuses, timestamps, roles, verification flags, and password hashes. The server assigns these values; lifecycle and status changes use dedicated operations.
-- `ClientUpdate` does not accept `email`. Email changes require the separate verified email-change flow from the [email policy](client-email-policy.md). That flow remains unimplemented, but its successful-session effect is approved.
+- `ClientUpdate` does not accept `email`. Email changes use the separate verified email-change flow from the [email policy](client-email-policy.md), implemented outside the general profile-update schema.
 - `ClientRead` contains no credential, token, verification, or role fields and ignores such attributes on its source object. Do not return `ClientRead` from public self-registration; that endpoint must give the neutral acknowledgment required by the email policy.
 
 The owner may list clients at `GET /owner/clients`, optionally filtering by `cooperation_status=active|ended` and using `page` (default `1`) and `page_size` (default `20`, maximum `100`). The response uses `ClientPage`, orders records by ID, and reports the total matching the filter. `GET /owner/clients/{client_id}` returns one `ClientRead`; authenticated clients use `GET /clients/me` for their own profile.

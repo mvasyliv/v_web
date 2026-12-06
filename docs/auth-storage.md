@@ -1,6 +1,6 @@
 # Authentication storage
 
-Agreed on 2026-11-28. This document fixes where credentials, roles, verification evidence, login sessions, and one-time tokens are stored, and how an authenticated identity maps to a Client. The tables and migration `0002_authentication` are implemented in `v_web.models.auth`. See [password hashing](password-hashing.md), [owner account](owner-account.md), [self-registration](registration.md), [client invitations](client-invitations.md), and [login and logout](frontend-auth-policy.md#using-login-and-logout) for the implemented flows. Password recovery remains pending.
+Agreed on 2026-11-28. This document fixes where credentials, roles, verification evidence, login sessions, and one-time tokens are stored, and how an authenticated identity maps to a Client. The tables and migration `0002_authentication` are implemented in `v_web.models.auth`. See [password hashing](password-hashing.md), [owner account](owner-account.md), [self-registration](registration.md), [client invitations](client-invitations.md), and [login and logout](frontend-auth-policy.md#using-login-and-logout) for the implemented flows. Password recovery is implemented.
 
 ## Approved decisions
 
@@ -64,13 +64,13 @@ Single-use tokens for the invitation, email-verification, and password-reset flo
 | Column | Rule |
 | --- | --- |
 | `identity_id` | Required foreign key, `ON DELETE CASCADE`, indexed. The Client ID binding comes from `identity.client_id`. |
-| `purpose` | `invitation`, `email_verification`, or `password_reset` (`ck_auth_token_purpose`). |
+| `purpose` | `invitation`, `email_verification`, `email_change`, or `password_reset` (`ck_auth_token_purpose`). |
 | `email` | Canonical email the token proves control of (`ck_auth_token_email_canonical`). Redemption must still match the current email. |
 | `token_digest` | Unique lowercase 64-character hex SHA-256 digest (`ck_auth_token_token_digest_sha256`). |
 | `created_at`, `expires_at` | `expires_at` must be after `created_at`. The invitation service sets 24 hours. |
 | `consumed_at`, `revoked_at` | Both `NULL` while the token is usable; a token cannot be both consumed and revoked (`ck_auth_token_not_consumed_and_revoked`). |
 
-`uq_auth_token_active_invitation` is a partial unique index allowing one unconsumed, unrevoked `invitation` per identity, which enforces that only the latest invitation can be redeemed. An expired but unrevoked invitation still occupies the slot, so the issuing service must revoke earlier invitations in the same transaction before inserting a new one. Self-registration issues `email_verification` tokens that expire after 24 hours and revokes earlier ones in the service when it reissues, so only the latest can be redeemed (see [self-registration](registration.md#tokens)). Password recovery revokes earlier reset tokens for the identity and permits only the latest 24-hour reset token to be redeemed.
+`uq_auth_token_active_invitation` is a partial unique index allowing one unconsumed, unrevoked `invitation` per identity, which enforces that only the latest invitation can be redeemed. An expired but unrevoked invitation still occupies the slot, so the issuing service must revoke earlier invitations in the same transaction before inserting a new one. Self-registration issues `email_verification` tokens that expire after 24 hours and revokes earlier ones in the service when it reissues, so only the latest can be redeemed (see [self-registration](registration.md#tokens)). Verified email changes use the separate `email_change` purpose, revoke earlier email-change tokens, and expire after 24 hours. Password recovery revokes earlier reset tokens for the identity and permits only the latest 24-hour reset token to be redeemed.
 
 ## Service responsibilities
 
@@ -89,4 +89,4 @@ The schema is a backstop. These rules need transactional enforcement by the serv
 
 ## Not part of this schema
 
-[Owner block/unblock events](client-status-policy.md#managing-client-access) are stored in `account_transition` starting with revision `0003_account_transition`. Remaining tasks in [TASKS.md](../TASKS.md) include other private lifecycle events and the `email_change` token purpose and endpoint implementation.
+[Owner block/unblock events](client-status-policy.md#managing-client-access) are stored in `account_transition` starting with revision `0003_account_transition`. Verified email changes use the `email_change` token purpose introduced in revision `0004_email_change_token_purpose`.

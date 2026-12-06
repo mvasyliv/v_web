@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Request account erasure | v_web{% endblock %}
+{% block heading %}Request account erasure{% endblock %}
+{% block content %}
+  {% if pending %}
+    <p>Your request is awaiting owner review. No data has been deleted.</p>
+  {% else %}
+    <p>Submit an erasure request for your account and associated personal data.</p>
+    <p>The owner will review the request and any outstanding obligations before approving it. Approval permanently removes your profile, login credentials, sessions, order history, and client-linked lifecycle records.</p>
+    <form method="post" action="/clients/me/erasure">
+      <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/clients/me/erasure') }}">
+      <button type="submit">Request erasure</button>
+    </form>
+  {% endif %}
+{% endblock %}

@@ -120,6 +120,12 @@ class ClientUpdate(_ClientInput):
         return value
 
 
+class EmailChangeRequest(_ClientInput):
+    """A request to replace a client's verified email address."""
+
+    email: ClientEmail
+
+
 class ClientRead(SQLModel):
     """Client data returned to authorized readers; contains no credentials."""
 

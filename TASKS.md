@@ -58,17 +58,25 @@ _### 3. Add registration and access control
 ### 4. Complete the client lifecycle
 
 - [x] Add owner access to client details and a paginated client list with cooperation-status filtering; add a client's own-profile endpoint.
-- [ ] Allow clients to edit approved profile fields and owners to edit authorized client fields; protect roles and statuses, and re-verify changed email addresses.
-- [ ] Implement ending cooperation after the Order table is available; enforce the no-open-orders rule, record the end time, and preserve order references rather than deleting the client record implicitly.
-- [ ] Implement owner-only reactivation and private lifecycle event history, preserving the retained Client and handling repeated requests safely.
-- [ ] Define applicable legal retention exceptions, erasure-request verification, and backup expiry/restoration procedures before collecting real client data.
-- [ ] Implement 24-month retention cleanup and verified early-erasure requests after defining the required procedures; remove profiles and associated personal data, retaining only anonymous aggregates or specifically justified legal records.
-- [ ] Test both registration paths, profile updates, cooperation termination/reactivation, repeated and concurrent operations, retention deadlines and erasure, invalid input, duplicate emails, missing records, and unauthorized access.
+- [x] Allow clients to edit approved profile fields and owners to edit authorized client fields; protect roles and statuses, and re-verify changed email addresses.
+- [x] Remove duplicate imports and organize profile-route imports to satisfy Ruff.
+- [x] Initialize email-change input locals before JSON/form parsing so static analysis can verify definite assignment.
+- [x] Narrow the optional client ID before client-profile database lookups and email-change service calls.
+- [x] Guard optional database-generated IDs in local variables before constructing verified email-change state.
+- [x] Use SQLModel's `Session.exec()` for email-change queries.
+- [x] Give verified email changes a dedicated token purpose, migration, and end-to-end CSRF-protected confirmation.
+- [x] Implement owner-only ending cooperation; reject clients with `new` or `in_progress` Orders, record the UTC end time and private transition, and preserve Client and Order records.
+- [x] Implement owner-only reactivation and private lifecycle event history, preserving the retained Client and handling repeated requests safely.
+- [ ] Define applicable legal retention exceptions, erasure-request verification, and backup expiry/restoration procedures before collecting real client data. (Documented baseline safeguards in `docs/client-cooperation-policy.md`; still blocked on jurisdiction-specific legal review of the actual operation and selection/testing of the backup provider, finite expiry, and erasure-replay procedure.)
+- [x] Implement default-off 24-month retention cleanup and verified in-account early-erasure requests; transactionally remove client-linked live records. (Runtime implementation is gated by `V_WEB_ERASURE_ENABLED`; legal exceptions and external backup deletion are not implemented. Do not enable until the preceding legal-retention and backup/restore task is complete.)
+- [x] Test both registration paths, profile updates, cooperation termination/reactivation, repeated and concurrent operations, retention deadlines and erasure, invalid input, duplicate emails, missing records, and unauthorized access.
+- [x] Audit lifecycle checklist status against the implementation and tests; distinguish implemented-but-gated erasure from the outstanding legal and backup prerequisites.
 
 ### 5. Add the first order flow
 
-- [ ] Define the Project fields, visibility/deletion rules, and completed/ongoing states; create its table and Alembic migration before the Order project foreign key.
-- [ ] Define the Order table, required client and optional project foreign keys, request/response schemas, and an Alembic migration after both referenced tables exist.
+- [x] Define the Project fields, visibility/deletion rules, and completed/ongoing states; create its table and Alembic migration before the Order project foreign key.
+- [x] Create the Order table and Alembic migration after the Client and Project tables, with required Client and optional Project references, statuses, and closure constraints.
+- [ ] Define Order request/response schemas and input validation according to the approved order policy.
 - [ ] Allow an authenticated client to submit an order and view only their own orders; assign ownership on the server.
 - [ ] Allow clients to cancel only their own new orders through an authorized cancellation action.
 - [ ] Allow the owner to review orders, apply approved status transitions, and explicitly reopen closed orders during ongoing cooperation; record private status history.
