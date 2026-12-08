@@ -76,11 +76,11 @@ _### 3. Add registration and access control
 
 - [x] Define the Project fields, visibility/deletion rules, and completed/ongoing states; create its table and Alembic migration before the Order project foreign key.
 - [x] Create the Order table and Alembic migration after the Client and Project tables, with required Client and optional Project references, statuses, and closure constraints.
-- [ ] Define Order request/response schemas and input validation according to the approved order policy.
-- [ ] Allow an authenticated client to submit an order and view only their own orders; assign ownership on the server.
-- [ ] Allow clients to cancel only their own new orders through an authorized cancellation action.
-- [ ] Allow the owner to review orders, apply approved status transitions, and explicitly reopen closed orders during ongoing cooperation; record private status history.
-- [ ] Test order ownership, project references, validation, transition permissions, closure timestamps, concurrent actions, and the effect of ending cooperation on new and existing orders.
+- [x] Define Order request/response schemas and input validation according to the approved order policy.
+- [x] Allow an authenticated client to submit an order and view only their own orders; assign ownership on the server.
+- [x] Allow clients to cancel only their own new orders through an authorized cancellation action.
+- [x] Allow the owner to review orders, apply approved status transitions, and explicitly reopen closed orders during ongoing cooperation; record private status history.
+- [x] Test order ownership, project references, validation, transition permissions, closure timestamps, concurrent actions, and the effect of ending cooperation on new and existing orders.
 
 ### 6. Connect the website pages
 

@@ -1,6 +1,6 @@
 # Order fields and lifecycle
 
-Agreed on 2026-11-27, with the Project contract confirmed on 2026-12-06. Project and Order models and migrations exist; order request schemas, routes, and pages remain unimplemented.
+Agreed on 2026-11-27, with the Project contract confirmed on 2026-12-06. Project and Order models and migrations exist. Request and response schemas are defined in `v_web.schemas`. Authenticated client submission, private order reads, and own-new-order cancellation are implemented in `v_web.web.orders`. Owner order review and lifecycle actions are implemented in `v_web.web.owner_orders`; pages remain unimplemented.
 
 ## First-delivery scope
 
@@ -32,11 +32,19 @@ Hiding a Project changes only its visibility and does not affect linked Orders. 
 | `updated_at` | UTC datetime | Yes | Last actual change time assigned by the server. Initially equals `created_at`. |
 | `closed_at` | UTC datetime or null | No | Time of the most recent transition into a closed status; null while the order is open. |
 
-Both text inputs must contain non-whitespace content. Exact length limits will be set with request validation; do not silently truncate inputs.
+Both text inputs must contain non-whitespace content. The request schema trims leading and trailing whitespace, rejects control characters and lone surrogates, and enforces a maximum of 120 characters for `title` and 5,000 characters for `description`. Lengths are counted after trimming; inputs are rejected rather than silently truncated.
 
 One client may have multiple orders, and multiple orders may reference the same Project. Reject invalid or unauthorized project references rather than silently converting them to custom work. Do not use a fabricated Project ID for a standalone request.
 
 Client-facing submissions must not assign `id`, `client_id`, `status`, or timestamps; `project_id` is the only accepted reference input. Any future owner-on-behalf submission route must validate the selected client separately and enforce the same cooperation restrictions.
+
+`OrderCreate` accepts only `title`, `description`, and optional `project_id`, and rejects all unknown/server-managed fields. `project_id` must be a positive integer when supplied; submission requires an existing Project with `visibility = public`. Hidden and nonexistent Projects are both rejected. Validation errors hide submitted input. `OrderRead` contains the persisted order fields, including its private `client_id`; return it only to the owning client or authorized site owner.
+
+Authenticated clients submit JSON with `POST /clients/me/orders`, list their orders with `GET /clients/me/orders`, and read one order with `GET /clients/me/orders/{order_id}`. The server assigns the authenticated client's ID, initial `new` status, and UTC timestamps. Submission is permitted only during active cooperation. A client's own order query is used for both list and detail reads; requesting another client's order returns the same not-found response as an unknown order. Ended clients retain access to their own order history but cannot submit new orders. These operations use the authenticated writer transaction so submission is serialized with cooperation-ending actions.
+
+The owning client cancels an order with the CSRF-protected `POST /clients/me/orders/{order_id}/cancel` action. It changes only `new` orders to `cancelled`; an order belonging to another client is reported as not found, and other statuses are rejected without changes. Retrying cancellation of the same already-cancelled order succeeds as a no-op, preserving timestamps and avoiding duplicate history. A real cancellation atomically sets `updated_at` and `closed_at` to the server's UTC time and records an `order_transition` event with the actor, old/new statuses, and transition time. The event is private and is removed if the associated order is erased.
+
+The owner reviews orders through the private, paginated `GET /owner/orders` endpoint, which accepts optional `status`, `page` (default 1), and `page_size` (default 20, maximum 100) filters, and reads one order through `GET /owner/orders/{order_id}`. CSRF-protected action endpoints are `POST /owner/orders/{order_id}/start`, `/complete`, `/cancel`, and `/reopen`. They implement only the transitions in the table below: start accepts only `new`, complete only `in_progress`, cancel `new` or `in_progress`, and reopen only `completed` or `cancelled`. Each action has a same-result retry no-op; the start and reopen actions remain distinct, so a stale start cannot reopen a cancelled order. Starting or reopening additionally requires active client cooperation. A real transition uses a conditional status update and atomically records the private event and timestamps; entering a closed status sets `closed_at`, while reopening clears it. Invalid transitions return a conflict without changing the order.
 
 ## Status meanings
 
@@ -107,4 +115,4 @@ Cancellation changes status; it does not delete the order. Reopening preserves i
 
 ## Remaining work
 
-Project fields and visibility/deletion rules are implemented as the contract above; precise request input limits remain to be set with the Order schemas. Credential/role storage is defined in the [authentication storage](auth-storage.md) contract. Client status values and defaults follow the [status policy](client-status-policy.md); the frontend and session mechanism follow the [frontend and authentication policy](frontend-auth-policy.md). Order request/response schemas, submission, private reads, status actions, and pages remain pending.
+Project fields and visibility/deletion rules are implemented as the contract above. Credential/role storage is defined in the [authentication storage](auth-storage.md) contract. Client status values and defaults follow the [status policy](client-status-policy.md); the frontend and session mechanism follow the [frontend and authentication policy](frontend-auth-policy.md). Request/response schemas, client submission, private client order reads, client cancellation, and owner order review/status actions are implemented. Tests cover ownership, selectable project references, validation, allowed and rejected transitions, timestamps and history, concurrent cancellation/start and submission/cooperation-ending requests, and cooperation-ending behavior with open and closed orders. Order pages remain pending.

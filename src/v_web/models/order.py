@@ -59,3 +59,20 @@ class Order(SQLModel, table=True):
         sa_column_kwargs={"onupdate": utc_now},
     )
     closed_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
+
+
+class OrderTransition(SQLModel, table=True):
+    """Private order status change retained only while the order exists."""
+
+    __tablename__ = "order_transition"
+
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: int = Field(foreign_key="order.id", index=True, ondelete="CASCADE")
+    actor_id: int = Field(foreign_key="identity.id")
+    previous_status: OrderStatus = Field(
+        sa_type=string_enum_type(OrderStatus, "previous_order_status")
+    )
+    new_status: OrderStatus = Field(
+        sa_type=string_enum_type(OrderStatus, "new_order_status")
+    )
+    occurred_at: datetime = Field(sa_type=UTCDateTime)

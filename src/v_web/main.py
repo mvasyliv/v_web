@@ -12,6 +12,8 @@ from v_web.web.account_access import router as account_access_router
 from v_web.web.client_profile import router as client_profile_router
 from v_web.web.csrf import require_csrf
 from v_web.web.invitation import router as invitation_router
+from v_web.web.orders import router as orders_router
+from v_web.web.owner_orders import router as owner_orders_router
 from v_web.web.password_recovery import router as password_recovery_router
 from v_web.web.rate_limit import require_rate_limit
 from v_web.web.registration import router as registration_router
@@ -35,7 +37,11 @@ def create_app(
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         resolved_settings = load_settings() if settings is None else settings
-        sender = build_email_sender(resolved_settings) if email_sender is None else email_sender
+        sender = (
+            build_email_sender(resolved_settings)
+            if email_sender is None
+            else email_sender
+        )
         install_token_redaction()
         engine = create_database_engine(get_database_path())
         try:
@@ -55,13 +61,17 @@ def create_app(
         lifespan=lifespan,
         dependencies=[Depends(require_csrf), Depends(require_rate_limit)],
     )
-    application.add_exception_handler(RequestValidationError, request_validation_error_handler)
+    application.add_exception_handler(
+        RequestValidationError, request_validation_error_handler
+    )
     application.add_api_route("/", read_root, methods=["GET"])
     application.include_router(registration_router)
     application.include_router(invitation_router)
     application.include_router(session_router)
     application.include_router(account_access_router)
     application.include_router(client_profile_router)
+    application.include_router(orders_router)
+    application.include_router(owner_orders_router)
     application.include_router(password_recovery_router)
     return application
 

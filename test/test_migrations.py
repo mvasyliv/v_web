@@ -19,6 +19,7 @@ APPLICATION_TABLES = {
     "account_transition",
     "project",
     "order",
+    "order_transition",
     "cooperation_transition",
     "erasure_request",
 }
@@ -62,4 +63,6 @@ def test_authentication_downgrade_preserves_clients(
     assert current_heads(engine) == ("0001_client",)
     assert application_tables(engine) == {"client"}
     with engine.connect() as connection:
-        assert connection.exec_driver_sql("SELECT count(*) FROM client").scalar_one() == 1
+        assert (
+            connection.exec_driver_sql("SELECT count(*) FROM client").scalar_one() == 1
+        )
