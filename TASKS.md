@@ -91,7 +91,7 @@ _### 3. Add registration and access control
 - [x] Verify the complete client and owner flows through the website, including denied access to another client's data.
 - [x] Document local startup, migrations, owner-account setup, HTTPS/cookie/CSRF configuration, and the agreed client and order lifecycle.
 
-## Later milestones
+### Later milestones
 
 - [x] Add public project listing and detail pages.
 - [x] Add owner-only tools for creating and editing portfolio projects.
