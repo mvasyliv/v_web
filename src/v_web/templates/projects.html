@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Projects | v_web{% endblock %}
+{% block heading %}Projects{% endblock %}
+{% block content %}
+  <p>Selected ongoing and completed work.</p>
+  {% if projects %}
+    <div class="order-list">
+      {% for project in projects %}
+        <article class="order-card">
+          <h2><a href="/projects/{{ project.id }}">{{ project.title }}</a></h2>
+          <p class="order-meta">{{ project.status.value|replace('_', ' ')|title }}</p>
+          <p>{{ project.description }}</p>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>There are no public projects to show yet.</p>
+  {% endif %}
+{% endblock %}

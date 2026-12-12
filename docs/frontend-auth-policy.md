@@ -24,7 +24,8 @@ Agreed on 2026-11-27. This document selects the first-version approach and recor
 - After a successful form mutation, use a redirect to a read-only page, normally HTTP 303. Display validation failures without pretending the operation succeeded or echoing passwords.
 - Use state-changing requests for login, logout, verification, invitation redemption, and domain mutations. GET requests may render confirmation forms but must not perform those account or business actions.
 - Use `Cache-Control: no-store` for private or personalized pages and authentication responses. Return explicit authentication/permission errors for JSON requests rather than a successful HTML login page.
-- The public portfolio and later assistant remain separate from private client and owner pages. Linking an order to a public Project does not make its contents public.
+- The public portfolio and project assistant remain separate from private client and owner pages. The assistant may search only public Project titles and descriptions; linking an Order to a public Project does not make the Order contents public.
+- The public assistant is a deterministic, transient project finder; see the [project assistant boundary](project-assistant.md).
 
 ## Credentials and authenticated identity
 

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Manage projects | v_web{% endblock %}
+{% block heading %}Manage projects{% endblock %}
+{% block content %}
+  <p><a href="/account">Back to account</a></p>
+  <p><a class="button-link" href="/owner/projects/manage/new">Add a project</a></p>
+  {% if projects %}
+    <div class="order-list">
+      {% for project in projects %}
+        <article class="order-card">
+          <h2><a href="/owner/projects/manage/{{ project.id }}">{{ project.title }}</a></h2>
+          <p class="order-meta">
+            {{ project.status.value|replace('_', ' ')|title }} ·
+            {{ project.visibility.value|title }}
+          </p>
+          <p>{{ project.description }}</p>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>No projects have been added.</p>
+  {% endif %}
+{% endblock %}

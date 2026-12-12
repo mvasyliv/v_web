@@ -93,6 +93,6 @@ _### 3. Add registration and access control
 
 ## Later milestones
 
-- [ ] Add public project listing and detail pages.
-- [ ] Add owner-only tools for creating and editing portfolio projects.
-- [ ] Add a visitor-support assistant grounded in public project information, without access to private client records or orders.
+- [x] Add public project listing and detail pages.
+- [x] Add owner-only tools for creating and editing portfolio projects.
+- [x] Add a visitor-support assistant grounded in public project information, without access to private client records or orders.

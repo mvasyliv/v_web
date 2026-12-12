@@ -1,6 +1,6 @@
 # v_web
 
-`v_web` is a FastAPI website with server-rendered Jinja2 pages. Its current private workflows cover client onboarding and account management, client profiles and orders, and owner management of clients and orders. Public portfolio pages are a later milestone.
+`v_web` is a FastAPI website with server-rendered Jinja2 pages. The public portfolio is available at `/projects`, with a deterministic project assistant at `/assistant`; private workflows cover client onboarding and account management, client profiles and orders, and owner management of projects, clients, and orders.
 
 ## Local development
 
@@ -12,7 +12,7 @@ uv run --locked alembic upgrade head
 uv run --locked uvicorn v_web.main:app --reload
 ```
 
-Open <http://localhost:8000>. The default SQLite database is `data/v_web.sqlite3`, relative to the application startup directory. The default development email backend writes messages to `data/outbox/`; it does not deliver email. Open the `.eml` message there to follow a registration or invitation link.
+Open <http://localhost:8000/projects> to browse the public portfolio. The root `/` endpoint remains a JSON welcome response. The default SQLite database is `data/v_web.sqlite3`, relative to the application startup directory. The default development email backend writes messages to `data/outbox/`; it does not deliver email. Open the `.eml` message there to follow a registration or invitation link.
 
 To use a different SQLite file, set the same path for migrations and the application:
 
@@ -56,5 +56,7 @@ Authentication cookies are `HttpOnly`, `Secure`, `SameSite=Lax`, host-only, and 
 - Clients can submit a new order only while cooperation is active, with a required title and description and an optional reference to a public project. Orders and their details remain private to the client and owner; a public project reference does not make an order public.
 - Clients may cancel only their own `new` orders. The owner may start `new` work, complete or cancel `in_progress` work, and explicitly reopen a closed order as `in_progress` while cooperation is active. Each real status change is recorded in private history.
 - The owner may end cooperation only when the client has no `new` or `in_progress` orders. Ending preserves the client and order history, prevents new orders, and leaves otherwise eligible profile and history access available. The owner can restore cooperation on the retained client; restoration does not remove an independent account block.
+- The owner creates and edits portfolio projects at `/owner/projects/manage`. Both status (`ongoing` or `completed`) and visibility (`public` or `hidden`) must be explicitly selected. Hidden projects are not publicly accessible; hiding one does not alter linked orders.
+- Visitors can ask the [project assistant](docs/project-assistant.md) to find relevant public projects. It searches only project titles and descriptions marked public; it does not use a language-model provider, save questions, or access client or order records.
 
 The separate account/cooperation states, retention rules, and approved transitions are detailed in the [client status policy](docs/client-status-policy.md), [cooperation lifecycle policy](docs/client-cooperation-policy.md), and [order lifecycle policy](docs/order-policy.md). Legal-retention and backup/restore prerequisites remain unresolved; do not use real client data until those deployment requirements are reviewed and satisfied.

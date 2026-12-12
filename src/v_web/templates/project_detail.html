@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ project.title }} | Projects | v_web{% endblock %}
+{% block heading %}{{ project.title }}{% endblock %}
+{% block content %}
+  <p><a href="/projects">Back to all projects</a></p>
+  <p class="order-meta">{{ project.status.value|replace('_', ' ')|title }}</p>
+  <p>{{ project.description }}</p>
+  <p><a href="/login">Sign in</a> to discuss a project or submit a custom request.</p>
+{% endblock %}

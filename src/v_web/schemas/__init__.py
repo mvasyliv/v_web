@@ -7,6 +7,7 @@ from v_web.schemas.client import (
     EmailChangeRequest,
 )
 from v_web.schemas.order import OrderCreate, OrderPage, OrderRead
+from v_web.schemas.project import ProjectInput
 
 __all__ = [
     "ClientCreate",
@@ -18,4 +19,5 @@ __all__ = [
     "OrderCreate",
     "OrderPage",
     "OrderRead",
+    "ProjectInput",
 ]

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Project assistant | v_web{% endblock %}
+{% block heading %}Project assistant{% endblock %}
+{% block content %}
+  <p>Ask about the publicly listed projects. This assistant searches published project descriptions only.</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/assistant">
+    <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/assistant') }}">
+    <label for="question">What would you like to know?</label>
+    <textarea id="question" name="question" maxlength="{{ max_question_length or 500 }}"
+              aria-describedby="assistant-scope" required></textarea>
+    <p id="assistant-scope" class="order-meta">
+      Do not include private, account, or order information. Questions are not saved.
+    </p>
+    <button type="submit">Find projects</button>
+  </form>
+  {% if answer %}
+    <section aria-labelledby="answer-heading" aria-live="polite">
+      <h2 id="answer-heading">Results</h2>
+      <p>{{ answer.message }}</p>
+      {% if answer.projects %}
+        <div class="order-list">
+          {% for project in answer.projects %}
+            <article class="order-card">
+              <h3><a href="/projects/{{ project.id }}">{{ project.title }}</a></h3>
+              <p class="order-meta">{{ project.status.value|replace('_', ' ')|title }}</p>
+              <p>{{ project.description }}</p>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p><a href="/projects">Browse all public projects</a></p>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

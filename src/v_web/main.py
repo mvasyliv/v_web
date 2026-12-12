@@ -10,12 +10,15 @@ from v_web.logging_filters import install_token_redaction
 from v_web.mail import EmailSender, build_email_sender
 from v_web.settings import Settings, load_settings
 from v_web.web.account_access import router as account_access_router
+from v_web.web.assistant import router as assistant_router
 from v_web.web.client_profile import router as client_profile_router
 from v_web.web.csrf import require_csrf
 from v_web.web.invitation import router as invitation_router
 from v_web.web.orders import router as orders_router
 from v_web.web.owner_orders import router as owner_orders_router
 from v_web.web.password_recovery import router as password_recovery_router
+from v_web.web.projects import router as projects_router
+from v_web.web.owner_projects import router as owner_projects_router
 from v_web.web.rate_limit import require_rate_limit
 from v_web.web.registration import router as registration_router
 from v_web.web.security import request_validation_error_handler
@@ -78,6 +81,9 @@ def create_app(
     application.include_router(orders_router)
     application.include_router(owner_orders_router)
     application.include_router(password_recovery_router)
+    application.include_router(projects_router)
+    application.include_router(assistant_router)
+    application.include_router(owner_projects_router)
     return application
 
 

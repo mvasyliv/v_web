@@ -9,6 +9,7 @@ from v_web.web.security import PRIVATE_HEADERS
 WINDOW = timedelta(minutes=15)
 RECOVERY_LIMIT = 5
 LOGIN_LIMIT = 10
+ASSISTANT_LIMIT = 30
 
 
 class RateLimiter:
@@ -56,6 +57,9 @@ async def require_rate_limit(request: Request) -> None:
     elif path in {"/password-recovery", "/password-recovery/reset"}:
         limit = RECOVERY_LIMIT
         bucket = "recovery"
+    elif path == "/assistant":
+        limit = ASSISTANT_LIMIT
+        bucket = "assistant"
     else:
         return
     address = _client_address(request)

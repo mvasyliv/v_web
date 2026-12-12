@@ -12,9 +12,9 @@ Selecting a Project does not replace the required request description, create a 
 
 ## Project contract
 
-The first Project record contains `id`, `title`, `description`, `status`, `visibility`, `created_at`, and `updated_at`. `status` is `ongoing` or `completed`; `visibility` is `public` or `hidden`. Both status and visibility must be explicitly supplied when creating a Project; no implicit defaults are chosen. Title and description must be non-blank.
+The first Project record contains `id`, `title`, `description`, `status`, `visibility`, `created_at`, and `updated_at`. `status` is `ongoing` or `completed`; `visibility` is `public` or `hidden`. Both status and visibility must be explicitly supplied when creating a Project; no implicit defaults are chosen. Title and description must be non-blank. Public projects are listed at `/projects` and have public detail pages at `/projects/{project_id}`; both surfaces exclude hidden projects.
 
-Hiding a Project changes only its visibility and does not affect linked Orders. Deleting a Project referenced by an Order is restricted by the database foreign key; it must not cascade-delete Orders. Public portfolio rendering and owner Project-management routes remain later work.
+The owner manages Projects through the private `/owner/projects/manage` pages. Creation and editing accept only title, description, status, and visibility. Status and visibility are explicit selections, and visibility changes immediately control public listing and detail access. There is no project deletion page; deleting a Project referenced by an Order is restricted by the database foreign key and must not cascade-delete Orders. Hiding a Project changes only its visibility and does not affect linked Orders.
 
 ## Field contract
 
@@ -88,7 +88,7 @@ Cancellation changes status; it does not delete the order. Reopening preserves i
 ## Project dependency and privacy
 
 - The Client and Project tables are created before the Order table introduces its foreign keys. Do not add an unconstrained Project ID or a reference to a table that does not exist.
-- Public portfolio pages can remain a later milestone; an empty Project table still permits standalone orders.
+- Public portfolio pages list and detail only Projects whose visibility is `public`; an empty Project table still permits standalone orders.
 - Hiding a Project does not affect its Orders; deleting a referenced Project is rejected. Changing an Order's status does not change the Project's development status.
 - Orders, descriptions, and status history remain private to the owning client and authorized site owner, even when linked to a public Project. The public visitor-support assistant must not receive them.
 - Apply the approved client retention/erasure policy to identifiable order information and history. Linking an order to a portfolio Project does not justify keeping private client data beyond that policy.
