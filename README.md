@@ -22,7 +22,7 @@ uv run --locked alembic upgrade head
 uv run --locked uvicorn v_web.main:app --reload
 ```
 
-The application does not create tables or run migrations at startup. Keep local databases and outbox messages private and out of Git; see [database setup](docs/database.md) for path, migration, backup, and transaction details.
+The application does not create tables or run migrations at startup. Keep local databases and outbox messages private and out of Git; see [database setup](docs/database.md) for path, migration, backup, and transaction details. Production backup retention is not enforced by the application; the documented operator target is 30 days and still requires provider-specific configuration and testing.
 
 For local HTTP only, enable the explicitly insecure development cookie while the trusted base URL remains loopback:
 

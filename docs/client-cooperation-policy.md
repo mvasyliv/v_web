@@ -50,7 +50,7 @@ The 24-month period is a product decision, not a legal-compliance determination.
 
 ### Legal-retention register
 
-Before collecting real data, obtain jurisdiction-specific review for the actual operator and service. Record each approved exception separately with:
+The operator has identified Ukraine and the United States as jurisdictions relevant to the intended operation. This is deployment context supplied by the operator, not a legal determination. Before collecting real data, obtain qualified jurisdiction-specific review for the actual operator, service, and data flows in each applicable jurisdiction. Record each approved exception separately with:
 
 - the exact record category and fields retained (not "the client profile");
 - the applicable legal citation and the obligation or purpose it supports;
@@ -75,11 +75,19 @@ The authenticated in-account request path is implemented. An assisted request pa
 
 Before real data is stored, select and document the backup system and its maximum retention period, backup frequency, encryption, access controls, expiry behavior, and restoration owner. Configure a finite maximum lifetime for every backup copy and verify that expiry removes copies and sidecars from all configured storage locations.
 
+The operator-declared target is a maximum of 30 days. Record it in deployment configuration as:
+
+```text
+V_WEB_BACKUP_RETENTION_DAYS=30
+```
+
+This is documentation for the operator's deployment configuration only. The application does not read or enforce this variable, create backups, configure a provider's lifecycle policy, or verify backup expiry. Configure every selected provider and storage location to enforce no more than 30 days, including replicas and sidecars, and test the actual expiry behavior. Until the provider and locations are selected and tested, the 30-day target is not an assurance that copies expire within that period.
+
 Process a verified erasure against the live system promptly, but do not claim that the data has disappeared from backups until every backup containing it has expired or has itself been securely purged. Document the expected final backup-expiry date for each erasure. Keep any erasure tombstone or replay record only as long as needed to prevent a restore from reintroducing erased data, and include that record in the legal-retention review because it may remain linkable to a person.
 
 Restore backups only into an isolated environment. Before making a restored system available, replay all applicable erasures and post-backup security/revocation changes, verify the result, and record the verification. If the operator cannot maintain a lawful, sufficiently protected erasure-replay record, do not restore a backup containing erased data to a live environment; wait for its documented expiry or purge it.
 
-The exact backup lifetime, provider controls, and replay mechanism are not yet selected. Those values must be confirmed and tested against the chosen provider before the lifecycle task or production readiness can be marked complete. Erasure execution is disabled by default; the operator may set `V_WEB_ERASURE_ENABLED=1` only after confirming the legal-retention register, a finite backup lifetime, and the tested erasure replay/restore process. This code does not erase external backup copies or implement legal exceptions; if an applicable exception exists, do not enable cleanup until that specific retention is implemented and reviewed.
+The 30-day target is recorded, but the backup provider, storage locations, provider lifecycle controls, and replay mechanism are not yet selected. Those details must be confirmed and tested against the chosen provider before the lifecycle task or production readiness can be marked complete. Qualified legal review for the identified Ukraine and United States scope and an approved legal-retention register are also outstanding. Erasure execution is disabled by default; the operator may set `V_WEB_ERASURE_ENABLED=1` only after confirming the legal-retention register, provider-enforced finite backup expiry, and the tested erasure replay/restore process. This code does not erase external backup copies or implement legal exceptions; if an applicable exception exists, do not enable cleanup until that specific retention is implemented and reviewed.
 
 The operator command `v-web erase-due-clients` is a read-only preview. Run `V_WEB_ERASURE_ENABLED=1 v-web erase-due-clients --apply` to erase all due records in one transaction. Schedule the command through the deployment's reviewed scheduler; the application does not start a background scheduler. The command can be run again after a failure because a failed transaction rolls back every deletion. The same setting gates owner approval of early-erasure requests.
 
@@ -115,4 +123,4 @@ The operator command `v-web erase-due-clients` is a read-only preview. Run `V_WE
 
 ## Remaining work
 
-The retention register and backup/restore safeguards above define the required process, but applicable legal exceptions and provider-specific expiry/replay settings remain explicit tasks in [TASKS.md](../TASKS.md); do not collect real client data until they are confirmed and tested. Credential and session storage is defined in the [authentication storage](auth-storage.md) contract, including the order in which authentication data is removed before a Client is erased. Client states and defaults are approved in the [status policy](client-status-policy.md), order fields and transitions in the [order policy](order-policy.md), and the frontend/session mechanism in the [authentication policy](frontend-auth-policy.md). Retention/erasure jobs also remain pending.
+The retention register and backup/restore safeguards above define the required process, but legal review for the actual Ukraine and United States operation, applicable legal exceptions, provider-specific expiry, and erasure replay remain explicit tasks in [TASKS.md](../TASKS.md); do not collect real client data until they are confirmed and tested. Credential and session storage is defined in the [authentication storage](auth-storage.md) contract, including the order in which authentication data is removed before a Client is erased. Client states and defaults are approved in the [status policy](client-status-policy.md), order fields and transitions in the [order policy](order-policy.md), and the frontend/session mechanism in the [authentication policy](frontend-auth-policy.md). Retention/erasure jobs also remain pending.

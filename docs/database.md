@@ -56,6 +56,8 @@ git ls-files -- '*.db' '*.db-*' '*.sqlite' '*.sqlite-*' '*.sqlite3' '*.sqlite3-*
 
 Remove an accidentally tracked database from the index without deleting the local file by using `git rm --cached <path>`. If a non-private fixture database is ever needed in the repository, add a narrow, documented `!` exception instead of weakening these rules.
 
+The application does not create or manage production backups. The current operator-declared backup retention target is 30 days (`V_WEB_BACKUP_RETENTION_DAYS=30`); this is documentation only and is not read or enforced by the application. Configure and test the selected backup provider and all storage locations independently, including expiry of replicas and sidecars. See the [backup expiry and restoration policy](client-cooperation-policy.md#backup-expiry-and-restoration) before storing real client data.
+
 ## Connections and transactions
 
 Use `create_database_engine()` from `v_web.database` for application engines. Each new SQLite connection enables and verifies `PRAGMA foreign_keys = ON`; it is not a one-time database-file setting.
