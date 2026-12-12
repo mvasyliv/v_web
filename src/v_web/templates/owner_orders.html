@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Manage orders | v_web{% endblock %}
+{% block heading %}Manage orders{% endblock %}
+{% block content %}
+  <p><a href="/account">Back to account</a></p>
+  <form method="get" action="/owner/orders/manage" class="filter-form">
+    <label for="status">Order status</label>
+    <select id="status" name="status">
+      <option value="">All orders</option>
+      {% for value in statuses %}
+        <option value="{{ value.value }}" {% if status == value.value %}selected{% endif %}>
+          {{ value.value|replace('_', ' ')|capitalize }}
+        </option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+  {% if orders %}
+    <div class="order-list">
+      {% for order, client in orders %}
+        <article class="order-card">
+          <h2><a href="/owner/orders/manage/{{ order.id }}">{{ order.title }}</a></h2>
+          <p>Client: <a href="/owner/clients/manage/{{ client.id }}">{{ client.name }}</a> ({{ client.email }})</p>
+          <p>{{ order.description }}</p>
+          <p class="order-meta">
+            {{ order.status.value|replace('_', ' ')|capitalize }}
+            · Submitted {{ order.created_at }}
+            {% if order.closed_at %}· Closed {{ order.closed_at }}{% endif %}
+          </p>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>No orders match this filter.</p>
+  {% endif %}
+  <nav class="pagination" aria-label="Order pages">
+    <p>Showing page {{ page }} of {{ [((total + page_size - 1) // page_size), 1]|max }} ({{ total }} orders)</p>
+    {% if page > 1 %}
+      <a href="/owner/orders/manage?page={{ page - 1 }}{% if status %}&amp;status={{ status }}{% endif %}">Previous</a>
+    {% endif %}
+    {% if page * page_size < total %}
+      <a href="/owner/orders/manage?page={{ page + 1 }}{% if status %}&amp;status={{ status }}{% endif %}">Next</a>
+    {% endif %}
+  </nav>
+{% endblock %}

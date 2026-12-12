@@ -4,12 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f5f7fb">
+  <link rel="stylesheet" href="/static/site.css">
   <title>{% block title %}v_web{% endblock %}</title>
 </head>
 <body>
-  <main>
-    <h1>{% block heading %}v_web{% endblock %}</h1>
-    {% block content %}{% endblock %}
-  </main>
+  <div class="page-shell">
+    <header class="site-header">
+      <span class="wordmark">v_web</span>
+    </header>
+    <main class="page-content">
+      <h1>{% block heading %}v_web{% endblock %}</h1>
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">
+      <p>Project work, thoughtfully delivered.</p>
+    </footer>
+  </div>
 </body>
 </html>

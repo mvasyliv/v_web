@@ -55,7 +55,7 @@ Known consequence: if someone pre-registers a victim's address, the victim canno
 - `422` validation responses use fixed, per-field messages written by the application. Pydantic messages, input values, and unknown field names are never returned. Unknown, repeated, or file fields produce one generic form error.
 - A global handler returns only `loc` and `type` for validation errors raised by any other route, with no input and no message.
 - Responses for new, repeated, owner, and blocked addresses are identical (`303` to the same page).
-- Every response from these routes carries `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`. The pages use no scripts, styles, or third-party content.
+- Every response from these routes carries `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, and a restrictive Content Security Policy. The pages use no scripts or third-party content; shared styling is served from the application's own `/static/` path and is allowed by `style-src 'self'`.
 - The database engine is created with `hide_parameters=True`, so failed statements never log password hashes or token digests.
 - Uvicorn access logs redact `token=` values (`v_web.logging_filters`). Any reverse proxy in front must redact them too.
 - Delivery failures (`OSError`, which includes `smtplib.SMTPException`, and `ValueError` for messages that cannot be encoded) are logged as the exception class name only, never addresses or links, and do not change the response. Any other exception is a programming error and propagates instead of being swallowed.

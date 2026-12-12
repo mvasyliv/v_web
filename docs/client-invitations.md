@@ -4,7 +4,7 @@ Implements the owner-created branch of the approved [email and account-claim pol
 
 ## Who creates clients
 
-The owner cannot sign in yet, so owner-created clients are created by the operator on the server, like the owner account itself ([owner account](owner-account.md)). There is no HTTP path that creates a client for the owner; owner pages come with the owner-access milestone in [TASKS.md](../TASKS.md). `create_client_by_owner` and `reissue_invitation` perform no authorization check: callers must already have established that the actor is the owner or an operator.
+The site owner can create clients through the authenticated owner page at `/owner/clients/manage/new` or by using the operator command on the server, like the owner account itself ([owner account](owner-account.md)). The HTTP route authenticates the owner and calls `create_client_by_owner`; it does not accept a password. The `create_client_by_owner` and `reissue_invitation` service functions perform no authorization check: callers must already have established that the actor is the owner or an operator.
 
 ```
 uv run --locked v-web create-client --name "Alice" --email alice@example.com [--phone "+380 44 123 45 67"] [--company "Acme"]
@@ -68,6 +68,8 @@ Rules for the pages:
 - An unknown, malformed, expired, used, or superseded token, an account that is no longer unclaimed, and a changed email all show the same generic page (400) without saying which check failed.
 - Responses use the private-page headers (`Cache-Control: no-store`, `Referrer-Policy: no-referrer`, no scripts, no third-party content), so the token does not leak through referrers or caches.
 
+The owner may create and view client records through the private `/owner/clients/manage` pages. Creation follows the same service and invitation rules as the operator command; an unclaimed account can receive a fresh invitation from its management page. Client profile edits, account access, cooperation, and verified email changes use their separately authorized routes and policies.
+
 ## Redemption
 
 `accept_invitation(session, token, password)`:
@@ -91,7 +93,5 @@ An unclaimed owner-created record is served by the invitation flow, as the polic
 These belong to later tasks in [TASKS.md](../TASKS.md); none is implemented yet.
 
 - **Rate limits** on invitation issuance, resends, public registration of unclaimed addresses, and redemption attempts. Until then, repeated public registrations can mail an invitation to a record's address.
-- **CSRF** for the pre-authentication forms, covered by the session-bound CSRF task.
-- **Owner pages** for creating, inviting, and viewing clients, behind owner login.
 - **Concurrent creation across tables.** The owner-versus-client email check is made before the insert because the database cannot enforce uniqueness across two tables; a simultaneous creation of the same address as owner and client is not prevented.
 - **Password recovery** for claimed accounts.

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Your profile | v_web{% endblock %}
+{% block heading %}Your profile{% endblock %}
+{% block content %}
+  <p><a href="/account">Back to account</a></p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/profile">
+    <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/profile') }}">
+    <label for="name">Name</label>
+    <input id="name" name="name" type="text" maxlength="100" autocomplete="name"
+           value="{{ values.name if values else client.name }}" required>
+    <label for="phone">Phone (optional)</label>
+    <input id="phone" name="phone" type="tel" maxlength="32" autocomplete="tel"
+           value="{{ (values.phone if values else client.phone) or '' }}">
+    <label for="company">Company (optional)</label>
+    <input id="company" name="company" type="text" maxlength="200" autocomplete="organization"
+           value="{{ (values.company if values else client.company) or '' }}">
+    <button type="submit">Save profile</button>
+  </form>
+  <section aria-labelledby="email-heading">
+    <h2 id="email-heading">Email address</h2>
+    <p>Current address: <strong>{{ client.email }}</strong></p>
+    <p>A new address takes effect only after you confirm it from your email.</p>
+    <form method="post" action="/clients/me/email-change">
+      <input type="hidden" name="csrf_token"
+             value="{{ csrf_for(request, '/clients/me/email-change') }}">
+      <label for="email">New email address</label>
+      <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
+      <button type="submit">Request email change</button>
+    </form>
+  </section>
+  <p><a href="/orders">View your order history</a></p>
+{% endblock %}

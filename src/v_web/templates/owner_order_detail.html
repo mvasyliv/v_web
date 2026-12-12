@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Order {{ order.id }} | v_web{% endblock %}
+{% block heading %}{{ order.title }}{% endblock %}
+{% block content %}
+  <p><a href="/owner/orders/manage">Back to orders</a></p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <p>Client: <a href="/owner/clients/manage/{{ client.id }}">{{ client.name }}</a> ({{ client.email }})</p>
+  <p>Cooperation: {{ client.cooperation_status.value|capitalize }}</p>
+  <p>Status: <strong>{{ order.status.value|replace('_', ' ')|capitalize }}</strong></p>
+  <p>{{ order.description }}</p>
+  {% if order.project_id %}<p>Project reference: {{ order.project_id }}</p>{% endif %}
+  <p>Submitted {{ order.created_at }} · Updated {{ order.updated_at }}</p>
+  {% if order.closed_at %}<p>Closed {{ order.closed_at }}</p>{% endif %}
+  {% set current = order.status.value %}
+  <section aria-labelledby="actions-heading">
+    <h2 id="actions-heading">Order actions</h2>
+    <div class="action-row">
+      {% if current == "new" %}
+        {% if client.cooperation_status.value == "active" %}
+          <form method="post" action="/owner/orders/manage/{{ order.id }}/start">
+            <input type="hidden" name="csrf_token"
+                   value="{{ csrf_for(request, '/owner/orders/manage/' ~ order.id ~ '/start') }}">
+            <button type="submit">Start work</button>
+          </form>
+        {% endif %}
+        <form method="post" action="/owner/orders/manage/{{ order.id }}/cancel">
+          <input type="hidden" name="csrf_token"
+                 value="{{ csrf_for(request, '/owner/orders/manage/' ~ order.id ~ '/cancel') }}">
+          <button type="submit" class="button-secondary">Cancel order</button>
+        </form>
+      {% elif current == "in_progress" %}
+        <form method="post" action="/owner/orders/manage/{{ order.id }}/complete">
+          <input type="hidden" name="csrf_token"
+                 value="{{ csrf_for(request, '/owner/orders/manage/' ~ order.id ~ '/complete') }}">
+          <button type="submit">Mark complete</button>
+        </form>
+        <form method="post" action="/owner/orders/manage/{{ order.id }}/cancel">
+          <input type="hidden" name="csrf_token"
+                 value="{{ csrf_for(request, '/owner/orders/manage/' ~ order.id ~ '/cancel') }}">
+          <button type="submit" class="button-secondary">Cancel order</button>
+        </form>
+      {% else %}
+        {% if client.cooperation_status.value == "active" %}
+          <form method="post" action="/owner/orders/manage/{{ order.id }}/reopen">
+            <input type="hidden" name="csrf_token"
+                   value="{{ csrf_for(request, '/owner/orders/manage/' ~ order.id ~ '/reopen') }}">
+            <button type="submit">Reopen order</button>
+          </form>
+        {% else %}
+          <p>Restore client cooperation before reopening this order.</p>
+        {% endif %}
+      {% endif %}
+    </div>
+  </section>
+  <section aria-labelledby="history-heading">
+    <h2 id="history-heading">Status history</h2>
+    {% if history %}
+      <ol>
+        {% for event in history %}
+          <li>{{ event.previous_status.value|replace('_', ' ')|capitalize }}
+            → {{ event.new_status.value|replace('_', ' ')|capitalize }}
+            · {{ event.occurred_at }}</li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p>No status changes have been recorded.</p>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Register a client | v_web{% endblock %}
+{% block heading %}Register a client{% endblock %}
+{% block content %}
+  <p><a href="/owner/clients/manage">Back to clients</a></p>
+  <p>The client will receive an invitation to choose a password. Do not enter or choose a password for them.</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/owner/clients/manage/new">
+    <input type="hidden" name="csrf_token"
+           value="{{ csrf_for(request, '/owner/clients/manage/new') }}">
+    <label for="name">Name</label>
+    <input id="name" name="name" type="text" maxlength="100" autocomplete="name" required>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
+    <label for="phone">Phone (optional)</label>
+    <input id="phone" name="phone" type="tel" maxlength="32" autocomplete="tel">
+    <label for="company">Company (optional)</label>
+    <input id="company" name="company" type="text" maxlength="200" autocomplete="organization">
+    <button type="submit">Create client and send invitation</button>
+  </form>
+{% endblock %}

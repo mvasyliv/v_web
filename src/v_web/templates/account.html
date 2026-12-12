@@ -3,6 +3,23 @@
 {% block heading %}Account{% endblock %}
 {% block content %}
   <p>Signed in as {{ role }}.</p>
+  {% if role == "client" %}
+    <nav aria-label="Client account">
+      <ul>
+        <li><a href="/profile">Edit your profile</a></li>
+        <li><a href="/orders">View order history</a></li>
+        <li><a href="/orders/new">Submit an order</a></li>
+      </ul>
+    </nav>
+  {% elif role == "owner" %}
+    <nav aria-label="Owner administration">
+      <ul>
+        <li><a href="/owner/clients/manage">Manage clients</a></li>
+        <li><a href="/owner/orders/manage">Manage orders</a></li>
+        <li><a href="/owner/clients/erasure-requests">Review erasure requests</a></li>
+      </ul>
+    </nav>
+  {% endif %}
   <form method="post" action="/logout">
     <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/logout') }}">
     <button type="submit">Sign out</button>

@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import func
 from sqlmodel import Session, col, select, update
 
@@ -20,6 +21,7 @@ from v_web.sessions import AuthenticationDenied, Principal, authenticate_activit
 from v_web.web.authorization import require_owner
 from v_web.web.security import PRIVATE_HEADERS, PrivateRoute
 from v_web.web.sessions import COOKIE_NAME, session_store
+from v_web.web.templating import render
 
 router = APIRouter(prefix="/owner/orders", route_class=PrivateRoute)
 OrderId = Annotated[int, Path(ge=1)]
@@ -159,7 +161,7 @@ def list_orders(
         )
 
 
-@router.get("/{order_id}", response_model=OrderRead)
+@router.get("/{order_id:int}", response_model=OrderRead)
 def show_order(request: Request, session: SessionDep, order_id: OrderId) -> OrderRead:
     with _owner_transaction(session, request):
         return OrderRead.model_validate(_get_order(session, order_id))
@@ -181,6 +183,99 @@ def _action_response(
                 action=action,
             )
         )
+
+
+def _order_page_context(session: Session, order: Order) -> dict:
+    client = session.get(Client, order.client_id)
+    if client is None:
+        raise HTTPException(404, "Client not found.", headers=PRIVATE_HEADERS)
+    history = session.exec(
+        select(OrderTransition)
+        .where(OrderTransition.order_id == order.id)
+        .order_by(OrderTransition.occurred_at, OrderTransition.id)
+    ).all()
+    return {"order": order, "client": client, "history": history}
+
+
+@router.get("/manage", response_class=HTMLResponse)
+def manage_orders(
+    request: Request,
+    session: SessionDep,
+    page: Annotated[int, Query(ge=1)] = 1,
+    status: OrderStatus | None = None,
+) -> Response:
+    with _owner_transaction(session, request):
+        page_size = 20
+        filters = [Order.status == status] if status is not None else []
+        total = cast(
+            int,
+            session.exec(select(func.count()).select_from(Order).where(*filters)).one(),
+        )
+        orders = session.exec(
+            select(Order, Client)
+            .join(Client, Client.id == Order.client_id)
+            .where(*filters)
+            .order_by(Order.created_at.desc(), Order.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        ).all()
+        return render(
+            request,
+            "owner_orders.html",
+            {
+                "orders": orders,
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "status": status.value if status else "",
+                "statuses": list(OrderStatus),
+            },
+        )
+
+
+@router.get("/manage/{order_id}", response_class=HTMLResponse)
+def manage_order_detail(
+    request: Request, session: SessionDep, order_id: OrderId
+) -> Response:
+    with _owner_transaction(session, request):
+        order = _get_order(session, order_id)
+        return render(
+            request,
+            "owner_order_detail.html",
+            _order_page_context(session, order),
+        )
+
+
+@router.post("/manage/{order_id}/{action}")
+def manage_order_action(
+    request: Request,
+    session: SessionDep,
+    order_id: OrderId,
+    action: OrderAction,
+) -> Response:
+    try:
+        with _owner_transaction(session, request) as principal:
+            order = _get_order(session, order_id)
+            _apply_action(
+                session,
+                order,
+                actor_id=principal.identity_id,
+                action=action,
+            )
+    except HTTPException as error:
+        if error.status_code != 409:
+            raise
+        with _owner_transaction(session, request):
+            order = _get_order(session, order_id)
+            context = _order_page_context(session, order)
+            context["error"] = error.detail
+            return render(
+                request,
+                "owner_order_detail.html",
+                context,
+                status_code=error.status_code,
+            )
+    return RedirectResponse(f"/owner/orders/manage/{order_id}", status_code=303)
 
 
 @router.post("/{order_id}/start", response_model=OrderRead)

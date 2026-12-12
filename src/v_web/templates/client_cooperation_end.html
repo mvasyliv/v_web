@@ -2,10 +2,13 @@
 {% block title %}End client cooperation | v_web{% endblock %}
 {% block heading %}End client cooperation{% endblock %}
 {% block content %}
+  <p><a href="/owner/clients/manage/{{ client.id }}">Back to client</a></p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   <p>End cooperation with {{ client.name }} ({{ client.email }})?</p>
   <p>Open orders must be completed or cancelled first. The client and its order records will be retained.</p>
-  <form method="post" action="/owner/clients/{{ client.id }}/cooperation/end">
-    <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/owner/clients/' ~ client.id ~ '/cooperation/end') }}">
+  {% set action_path = '/owner/clients/manage/' ~ client.id ~ '/cooperation/end' if page_form else '/owner/clients/' ~ client.id ~ '/cooperation/end' %}
+  <form method="post" action="{{ action_path }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_for(request, action_path) }}">
     <button type="submit">End cooperation</button>
   </form>
 {% endblock %}

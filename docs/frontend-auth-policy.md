@@ -1,6 +1,6 @@
 # Frontend and authentication
 
-Agreed on 2026-11-27. This document selects the first-version approach; it does not implement pages, authentication, or session storage.
+Agreed on 2026-11-27. This document selects the first-version approach and records the requirements for the implemented Jinja2 pages, authentication, and session storage.
 
 ## Approved choices
 
@@ -98,15 +98,15 @@ Apply the approved [cooperation lifecycle policy](client-cooperation-policy.md).
 | End cooperation with a valid session | Preserve permitted profile/history access, but reject new orders. |
 | The session database is unavailable | Report failure for protected operations; do not fall back to trusting the cookie. |
 
-## Remaining work
+## Implementation status
 
-Password recovery uses 24-hour single-use `password_reset` tokens. Requesting recovery sends only to a known recoverable identity and is neutral to the visitor; completing reset changes the password, bumps `session_version`, revokes all sessions, and requires a fresh login. Login attempts and password-recovery requests are limited per client IP to 10 login attempts and 5 recovery requests per 15-minute sliding window.
+The server-rendered registration, invitation acceptance, email verification, login/logout, password-recovery, client profile/order, and owner client/order pages are implemented. Authentication uses database-backed opaque cookie sessions, and browser mutations use session-bound CSRF validation. Password recovery and verified email changes use expiring, single-use tokens and revoke sessions after successful credential/address changes. Login attempts and password-recovery requests are limited per client IP to 10 login attempts and 5 recovery requests per 15-minute sliding window.
 
-Verified email changes are not implemented yet, but their policy is fixed: only an authorized, 24-hour single-use verification flow may replace the canonical address, and success atomically revokes all sessions and requires fresh login. The credential, role, session, and one-time-token tables are defined in the [authentication storage](auth-storage.md) contract and created by migration `0002_authentication`. Client input validation, including password length, is defined in the [client schemas](client-schemas.md). Client status values and registration defaults are approved in the [status policy](client-status-policy.md); implementation must preserve these and the approved field/lifecycle contracts.
+The credential, role, session, and one-time-token tables are defined in the [authentication storage](auth-storage.md) contract and created by Alembic migrations. Client input validation, including password length, is defined in the [client schemas](client-schemas.md). Client status values and registration defaults are approved in the [status policy](client-status-policy.md); runtime behavior must preserve these and the approved field and lifecycle contracts.
 
 ## Using login and logout
 
-Open `/login` after [creating the owner](owner-account.md), [verifying registration](registration.md), or [accepting an invitation](client-invitations.md). A successful POST redirects to `/account`, a private page with a sign-out form. Loading `/login` or the public home page does not keep a session alive. Submitting `/logout` revokes only the current session and redirects to `/login`. Authentication store failures return HTTP 503, not a successful login or logout.
+Open `/login` after [creating the owner](owner-account.md), [verifying registration](registration.md), or [accepting an invitation](client-invitations.md). A successful POST redirects to `/account`, a private page with a sign-out form. Client accounts also have links to `/profile` for approved profile edits and `/orders` for private order history and submission. A new email address is changed only through the separate email-verification flow. Loading `/login` or the public home page does not keep a session alive. Submitting `/logout` revokes only the current session and redirects to `/login`. Authentication store failures return HTTP 503, not a successful login or logout.
 
 The `v_web_session` cookie is secure by default. Use HTTPS, or for **local HTTP development only**, set `V_WEB_ALLOW_LOCAL_HTTP_COOKIE=1` with a loopback HTTP `V_WEB_BASE_URL` and bind the server to loopback. The default is `0`; request headers do not determine the cookie flags.
 

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ client.name }} | v_web{% endblock %}
+{% block heading %}Manage client{% endblock %}
+{% block content %}
+  <p><a href="/owner/clients/manage">Back to clients</a></p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if notice == "invitation-resent" %}
+    <p role="status">A fresh account invitation was queued for delivery.</p>
+  {% endif %}
+  <p>Account status: <strong>{{ client.account_status.value|replace('_', ' ')|capitalize }}</strong></p>
+  <p>Cooperation status: <strong>{{ client.cooperation_status.value|capitalize }}</strong></p>
+  {% if client.cooperation_ended_at %}<p>Cooperation ended: {{ client.cooperation_ended_at }}</p>{% endif %}
+  <form method="post" action="/owner/clients/manage/{{ client.id }}">
+    <input type="hidden" name="csrf_token"
+           value="{{ csrf_for(request, '/owner/clients/manage/' ~ client.id) }}">
+    <label for="name">Name</label>
+    <input id="name" name="name" type="text" maxlength="100" autocomplete="name"
+           value="{{ values.name if values else client.name }}" required>
+    <label for="phone">Phone (optional)</label>
+    <input id="phone" name="phone" type="tel" maxlength="32" autocomplete="tel"
+           value="{{ (values.phone if values else client.phone) or '' }}">
+    <label for="company">Company (optional)</label>
+    <input id="company" name="company" type="text" maxlength="200" autocomplete="organization"
+           value="{{ (values.company if values else client.company) or '' }}">
+    <button type="submit">Save client profile</button>
+  </form>
+  <section aria-labelledby="email-heading">
+    <h2 id="email-heading">Verified email address</h2>
+    <p>Current address: <strong>{{ client.email }}</strong></p>
+    {% if identity and identity.email_verified_at %}
+      <p>Verified {{ identity.email_verified_at }}</p>
+    {% else %}
+      <p>This client has not claimed their invitation yet.</p>
+    {% endif %}
+    {% if identity and identity.password_hash and identity.email_verified_at %}
+      <form method="post" action="/owner/clients/manage/{{ client.id }}/email-change">
+        <input type="hidden" name="csrf_token"
+               value="{{ csrf_for(request, '/owner/clients/manage/' ~ client.id ~ '/email-change') }}">
+        <label for="email">New email address</label>
+        <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
+        <button type="submit">Request verified email change</button>
+      </form>
+    {% elif identity and not identity.password_hash and not identity.email_verified_at %}
+      <form method="post" action="/owner/clients/manage/{{ client.id }}/invitation/resend">
+        <input type="hidden" name="csrf_token"
+               value="{{ csrf_for(request, '/owner/clients/manage/' ~ client.id ~ '/invitation/resend') }}">
+        <button type="submit">Resend account invitation</button>
+      </form>
+    {% endif %}
+  </section>
+  <nav aria-label="Client lifecycle actions">
+    <ul>
+      <li><a href="{{ access_path }}">Block or unblock account</a></li>
+      {% if client.cooperation_status.value == "active" %}
+        <li><a href="{{ end_page_path }}">End cooperation</a></li>
+      {% else %}
+        <li><a href="{{ reactivate_page_path }}">Restore cooperation</a></li>
+      {% endif %}
+    </ul>
+  </nav>
+  <p><a href="/owner/clients/{{ client.id }}">View client data (API)</a></p>
+{% endblock %}

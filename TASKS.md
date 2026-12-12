@@ -84,12 +84,12 @@ _### 3. Add registration and access control
 
 ### 6. Connect the website pages
 
-- [ ] Add Jinja2 and form-handling dependencies; set up shared templates and local static assets inside the application package, with package-relative resource paths. Partly done: `jinja2`, `python-multipart`, and a shared `base.html` template exist; local static assets and styling remain.
+- [x] Add Jinja2 and form-handling dependencies; set up shared templates and local static assets inside the application package, with package-relative resource paths. `jinja2`, `python-multipart`, and shared `base.html` templates are in place; package-local CSS is served from `/static/`.
 - [x] Add registration, invitation acceptance, email verification, login, logout, and password-recovery pages.
-- [ ] Add private client pages for editing a profile, submitting an order, cancelling a new order, and viewing order history.
-- [ ] Add private owner pages for registering clients, editing client information, blocking/unblocking accounts, ending/restoring cooperation, and managing orders.
-- [ ] Verify the complete client and owner flows through the website, including denied access to another client's data.
-- [ ] Document local startup, migrations, owner-account setup, HTTPS/cookie/CSRF configuration, and the agreed client and order lifecycle.
+- [x] Add private client pages for editing a profile, submitting an order, cancelling a new order, and viewing order history. Client-only `/profile`, `/orders`, and `/orders/new` pages use the existing profile and order authorization, validation, lifecycle, and CSRF rules.
+- [x] Add private owner pages for registering clients, editing client information, blocking/unblocking accounts, ending/restoring cooperation, and managing orders. Owner-only client management and order review pages reuse the approved invitation, profile, access, cooperation, and order-transition services.
+- [x] Verify the complete client and owner flows through the website, including denied access to another client's data.
+- [x] Document local startup, migrations, owner-account setup, HTTPS/cookie/CSRF configuration, and the agreed client and order lifecycle.
 
 ## Later milestones
 

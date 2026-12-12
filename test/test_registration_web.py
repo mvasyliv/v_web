@@ -87,7 +87,9 @@ def test_registration_form_is_private_and_has_no_script(web_client: TestClient) 
     assert response.status_code == 200
     assert 'name="password"' in response.text
     assert 'type="password"' in response.text
+    assert 'href="/static/site.css"' in response.text
     assert "<script" not in response.text
+    assert "style-src 'self'" in response.headers["content-security-policy"]
     _assert_private(response.headers)
 
 

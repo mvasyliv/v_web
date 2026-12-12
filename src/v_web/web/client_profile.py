@@ -56,6 +56,62 @@ def show_own_profile(request: Request, session: SessionDep) -> ClientRead:
         return ClientRead.model_validate(client)
 
 
+@router.get("/profile", response_class=HTMLResponse)
+def show_own_profile_page(request: Request, session: SessionDep) -> Response:
+    with _client_transaction(session, request) as principal:
+        client_id = principal.client_id
+        if client_id is None:
+            raise HTTPException(403, "Client access required.", headers=PRIVATE_HEADERS)
+        client = session.get(Client, client_id)
+        if client is None:
+            raise HTTPException(404, "Client profile not found.", headers=PRIVATE_HEADERS)
+        return render(request, "client_profile.html", {"client": client})
+
+
+@router.post("/profile")
+async def update_own_profile_page(request: Request, session: SessionDep) -> Response:
+    async with request.form() as form:
+        values = {
+            "name": form.get("name"),
+            "phone": form.get("phone"),
+            "company": form.get("company"),
+        }
+    if any(not isinstance(value, str) for value in values.values()):
+        raise HTTPException(422, "Enter valid profile information.", headers=PRIVATE_HEADERS)
+    try:
+        update = ClientUpdate.model_validate(values)
+    except ValidationError:
+        with _client_transaction(session, request) as principal:
+            client_id = principal.client_id
+            if client_id is None:
+                raise HTTPException(403, "Client access required.", headers=PRIVATE_HEADERS)
+            client = session.get(Client, client_id)
+            if client is None:
+                raise HTTPException(404, "Client profile not found.", headers=PRIVATE_HEADERS)
+            return render(
+                request,
+                "client_profile.html",
+                {
+                    "client": client,
+                    "error": "Check the profile fields and try again.",
+                    "values": {
+                        field: value if isinstance(value, str) else ""
+                        for field, value in values.items()
+                    },
+                },
+                status_code=422,
+            )
+    with _client_transaction(session, request) as principal:
+        client_id = principal.client_id
+        if client_id is None:
+            raise HTTPException(403, "Client access required.", headers=PRIVATE_HEADERS)
+        client = session.get(Client, client_id)
+        if client is None:
+            raise HTTPException(404, "Client profile not found.", headers=PRIVATE_HEADERS)
+        update_client_profile(session, client, update)
+    return RedirectResponse("/profile", status_code=303)
+
+
 @router.get("/clients/me/erasure", response_class=HTMLResponse)
 def show_own_erasure_request(request: Request, session: SessionDep) -> Response:
     with _client_transaction(session, request) as principal:

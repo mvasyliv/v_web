@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Submit an order | v_web{% endblock %}
+{% block heading %}Submit an order{% endblock %}
+{% block content %}
+  <p><a href="/orders">Back to your orders</a></p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if can_order %}
+    <p>Describe the work you would like to request. You can select a public project or leave it blank for custom work.</p>
+    <form method="post" action="/orders/new">
+      <input type="hidden" name="csrf_token" value="{{ csrf_for(request, '/orders/new') }}">
+      <label for="title">Title</label>
+      <input id="title" name="title" type="text" maxlength="120"
+             value="{{ title or '' }}" required>
+      <label for="description">Description</label>
+      <textarea id="description" name="description" maxlength="5000"
+                required>{{ description or '' }}</textarea>
+      <label for="project_id">Portfolio project (optional)</label>
+      <select id="project_id" name="project_id">
+        <option value="">Custom work / no project</option>
+        {% for project in projects %}
+          <option value="{{ project.id }}"
+                  {% if selected_project|string == project.id|string %}selected{% endif %}>
+            {{ project.title }} ({{ project.status.value }})
+          </option>
+        {% endfor %}
+      </select>
+      <button type="submit">Submit order</button>
+    </form>
+  {% else %}
+    <p>New orders are available only while cooperation is active. You can still view your order history.</p>
+  {% endif %}
+{% endblock %}

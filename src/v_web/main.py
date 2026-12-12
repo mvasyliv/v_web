@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
+from starlette.staticfiles import StaticFiles
 
 from v_web.database import create_database_engine, get_database_path
 from v_web.logging_filters import install_token_redaction
@@ -19,6 +20,7 @@ from v_web.web.rate_limit import require_rate_limit
 from v_web.web.registration import router as registration_router
 from v_web.web.security import request_validation_error_handler
 from v_web.web.sessions import router as session_router
+from v_web.web.templating import STATIC_DIRECTORY
 
 
 def read_root() -> dict[str, str]:
@@ -63,6 +65,9 @@ def create_app(
     )
     application.add_exception_handler(
         RequestValidationError, request_validation_error_handler
+    )
+    application.mount(
+        "/static", StaticFiles(directory=STATIC_DIRECTORY), name="static"
     )
     application.add_api_route("/", read_root, methods=["GET"])
     application.include_router(registration_router)

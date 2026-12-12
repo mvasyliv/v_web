@@ -7,7 +7,9 @@ from fastapi.templating import Jinja2Templates
 
 from v_web.web.csrf import attach_form_cookie, form_token
 
-TEMPLATES_DIRECTORY = Path(__file__).resolve().parent.parent / "templates"
+PACKAGE_DIRECTORY = Path(__file__).resolve().parent.parent
+TEMPLATES_DIRECTORY = PACKAGE_DIRECTORY / "templates"
+STATIC_DIRECTORY = PACKAGE_DIRECTORY / "static"
 
 # Jinja2 escapes HTML templates by default; keep it that way.
 templates = Jinja2Templates(directory=TEMPLATES_DIRECTORY)

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Manage clients | v_web{% endblock %}
+{% block heading %}Manage clients{% endblock %}
+{% block content %}
+  <p><a href="/account">Back to account</a></p>
+  {% if notice == "invitation-created" %}
+    <p role="status">The client record was created and an account invitation was queued.</p>
+  {% endif %}
+  <p><a class="button-link" href="/owner/clients/manage/new">Register a client</a></p>
+  <form method="get" action="/owner/clients/manage" class="filter-form">
+    <label for="cooperation_status">Cooperation status</label>
+    <select id="cooperation_status" name="cooperation_status">
+      <option value="">All clients</option>
+      <option value="active" {% if cooperation_status == "active" %}selected{% endif %}>Active</option>
+      <option value="ended" {% if cooperation_status == "ended" %}selected{% endif %}>Ended</option>
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+  {% if clients %}
+    <div class="order-list">
+      {% for client in clients %}
+        <article class="order-card">
+          <h2><a href="/owner/clients/manage/{{ client.id }}">{{ client.name }}</a></h2>
+          <p>{{ client.email }}</p>
+          <p class="order-meta">
+            Account: {{ client.account_status.value|replace('_', ' ')|capitalize }}
+            · Cooperation: {{ client.cooperation_status.value|capitalize }}
+          </p>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>No clients match this filter.</p>
+  {% endif %}
+  <nav class="pagination" aria-label="Client pages">
+    <p>Showing page {{ page }} of {{ [((total + page_size - 1) // page_size), 1]|max }} ({{ total }} clients)</p>
+    {% if page > 1 %}
+      <a href="/owner/clients/manage?page={{ page - 1 }}{% if cooperation_status %}&amp;cooperation_status={{ cooperation_status }}{% endif %}">Previous</a>
+    {% endif %}
+    {% if page * page_size < total %}
+      <a href="/owner/clients/manage?page={{ page + 1 }}{% if cooperation_status %}&amp;cooperation_status={{ cooperation_status }}{% endif %}">Next</a>
+    {% endif %}
+  </nav>
+{% endblock %}
