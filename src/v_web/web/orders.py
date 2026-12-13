@@ -266,17 +266,14 @@ async def submit_order_form(request: Request, session: SessionDep) -> Response:
         description = form.get("description")
         raw_project_id = form.get("project_id")
     values = {"title": title, "description": description}
-    project_id: int | None = None
     if raw_project_id not in (None, ""):
         if not isinstance(raw_project_id, str):
             values["project_id"] = raw_project_id
         else:
             try:
-                project_id = int(raw_project_id)
+                values["project_id"] = int(raw_project_id)
             except ValueError:
                 values["project_id"] = raw_project_id
-            else:
-                values["project_id"] = project_id
     else:
         values["project_id"] = None
     try:
@@ -326,8 +323,10 @@ async def submit_order_form(request: Request, session: SessionDep) -> Response:
                     "projects": projects,
                     "can_order": error.status_code != 409,
                     "error": error.detail,
-                    "title": order_data.title,
-                    "description": order_data.description,
+                    "title": title if isinstance(title, str) else "",
+                    "description": (
+                        description if isinstance(description, str) else ""
+                    ),
                     "selected_project": (
                         raw_project_id if isinstance(raw_project_id, str) else ""
                     ),

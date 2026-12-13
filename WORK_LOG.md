@@ -2,6 +2,18 @@
 
 Append an entry for each completed task in [TASKS.md](TASKS.md).
 
+## 2026-12-13
+
+- **Declare Starlette as a direct dependency for the imported static-files module.** Added Starlette to the project dependencies with `uv add`, updating the lockfile so the direct `starlette.staticfiles` import does not rely on FastAPI's transitive dependency. The focused application startup/static-file tests pass.
+- **Organize Python imports flagged by Ruff.** Applied Ruff's import sorting to the six flagged application and test files, including the newly added Starlette import in `main.py`. The targeted import check passes.
+- **Avoid dereferencing the template environment while it is typed as optional.** Registered the request-aware CSRF template helper through Jinja's supported context processors instead of mutating `templates.env.globals`; this avoids an optional-environment access while keeping the existing template call signature. The template and CSRF tests pass (53 tests), and Pyright and Ruff pass for the updated module.
+- **Avoid using validated order data in an error path that may not have assigned it.** The business-error form response now repopulates title and description from the guarded raw request values, rather than reading `order_data` after a validation try/except where assignment can fail. The focused order and client page tests pass.
+- **Remove unused intermediate project ID.** Assign the parsed project ID directly into the order-validation values instead of introducing a temporary local. Invalid text still passes through to schema validation and receives the existing form error; all 21 focused order and client page tests pass.
+- **Narrow optional form email values before passing them to string parameters.** In client and owner email-change handlers, convert multipart form values to an explicitly typed `str | None` before invoking the email-change service. Missing or non-text form data still receives the existing validation response. All 17 focused client and owner page tests pass.
+- **Resolve a possibly unassigned local variable named `update`.** Renamed the validated profile payload local to `profile_update` in both client and owner HTML profile handlers. This avoids ambiguity with the route's `update` parameter names and makes the validated value's assignment clear after validation handling. The focused profile and owner access tests pass.
+- **Remove redundant parentheses.** Simplified a test assertion to compare the selected client name directly with its string value; parentheses around a single string did not make it a tuple.
+- **Fix an optional integer passed where an integer is required.** In owner order transitions, validate and narrow the persisted order ID once, then reuse the non-optional value for the conditional update and transition-history record. This prevents a possible `None` from reaching the required `OrderTransition.order_id` field.
+
 ## 2026-12-11
 
 - **Progress on legal retention and backup expiry/restoration prerequisites (remains blocked).** Recorded the operator-provided Ukraine and United States scope and documented `V_WEB_BACKUP_RETENTION_DAYS=30` as an informational deployment target only; the application does not enforce it. Kept the checklist unchecked because qualified legal review, provider/storage selection, verified provider expiry, and erasure-replay/restore testing are still outstanding.

@@ -64,6 +64,15 @@ _### 3. Add registration and access control
 - [x] Narrow the optional client ID before client-profile database lookups and email-change service calls.
 - [x] Guard optional database-generated IDs in local variables before constructing verified email-change state.
 - [x] Use SQLModel's `Session.exec()` for email-change queries.
+- [x] Fix an optional integer passed where an integer is required.
+- [x] Remove redundant parentheses.
+- [x] Resolve a possibly unassigned local variable named `update`.
+- [x] Avoid dereferencing the template environment while it is typed as optional.
+- [x] Organize Python imports flagged by Ruff.
+- [x] Declare Starlette as a direct dependency for the imported static-files module.
+- [x] Narrow optional form email values before passing them to string parameters.
+- [x] Remove unused intermediate project ID.
+- [x] Avoid using validated order data in an error path that may not have assigned it.
 - [x] Give verified email changes a dedicated token purpose, migration, and end-to-end CSRF-protected confirmation.
 - [x] Implement owner-only ending cooperation; reject clients with `new` or `in_progress` Orders, record the UTC end time and private transition, and preserve Client and Order records.
 - [x] Implement owner-only reactivation and private lifecycle event history, preserving the retained Client and handling repeated requests safely.

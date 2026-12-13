@@ -1,5 +1,5 @@
-import logging
 import hmac
+import logging
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
@@ -19,6 +19,7 @@ from v_web.models import (
 )
 from v_web.owner import create_owner
 from v_web.settings import Settings
+
 from .conftest import csrf_token
 
 if TYPE_CHECKING:
@@ -144,7 +145,7 @@ def test_new_known_and_owner_addresses_get_identical_responses(
     with Session(engine) as session:
         assert session.exec(
             select(Client.name).where(Client.email == "made@example.com")
-        ).one() == ("Owner Made")
+        ).one() == "Owner Made"
 
 
 def test_repeated_registration_replaces_the_link_but_not_the_password(

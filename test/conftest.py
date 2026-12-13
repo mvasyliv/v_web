@@ -1,7 +1,7 @@
+import re
 from collections.abc import Iterator
 from email.message import EmailMessage
 from pathlib import Path
-import re
 
 import pytest
 from alembic import command

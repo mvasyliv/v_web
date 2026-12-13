@@ -11,9 +11,16 @@ PACKAGE_DIRECTORY = Path(__file__).resolve().parent.parent
 TEMPLATES_DIRECTORY = PACKAGE_DIRECTORY / "templates"
 STATIC_DIRECTORY = PACKAGE_DIRECTORY / "static"
 
+
+def _csrf_context(_request: Request) -> dict[str, Any]:
+    return {"csrf_for": form_token}
+
+
 # Jinja2 escapes HTML templates by default; keep it that way.
-templates = Jinja2Templates(directory=TEMPLATES_DIRECTORY)
-templates.env.globals["csrf_for"] = form_token
+templates = Jinja2Templates(
+    directory=TEMPLATES_DIRECTORY,
+    context_processors=[_csrf_context],
+)
 
 
 def render(

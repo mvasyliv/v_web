@@ -79,7 +79,7 @@ async def update_own_profile_page(request: Request, session: SessionDep) -> Resp
     if any(not isinstance(value, str) for value in values.values()):
         raise HTTPException(422, "Enter valid profile information.", headers=PRIVATE_HEADERS)
     try:
-        update = ClientUpdate.model_validate(values)
+        profile_update = ClientUpdate.model_validate(values)
     except ValidationError:
         with _client_transaction(session, request) as principal:
             client_id = principal.client_id
@@ -108,7 +108,7 @@ async def update_own_profile_page(request: Request, session: SessionDep) -> Resp
         client = session.get(Client, client_id)
         if client is None:
             raise HTTPException(404, "Client profile not found.", headers=PRIVATE_HEADERS)
-        update_client_profile(session, client, update)
+        update_client_profile(session, client, profile_update)
     return RedirectResponse("/profile", status_code=303)
 
 
@@ -175,7 +175,7 @@ async def request_own_email_change(
     background_tasks: BackgroundTasks,
 ) -> Response:
     media_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
-    email: object = None
+    email: str | None = None
     if media_type == "application/json":
         try:
             body = await request.json()
@@ -185,12 +185,13 @@ async def request_own_email_change(
             raise HTTPException(422, "Enter a valid email address.", headers=PRIVATE_HEADERS)
     else:
         async with request.form() as form:
-            email = form.get("email")
+            form_email = form.get("email")
+            email = form_email if isinstance(form_email, str) else None
     with _client_transaction(session, request) as principal:
         client_id = principal.client_id
         if client_id is None:
             raise HTTPException(403, "Client access required.", headers=PRIVATE_HEADERS)
-        if not isinstance(email, str):
+        if email is None:
             raise HTTPException(422, "Enter a valid email address.", headers=PRIVATE_HEADERS)
         try:
             request_data = await run_in_threadpool(

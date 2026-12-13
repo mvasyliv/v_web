@@ -16,9 +16,9 @@ from v_web.web.csrf import require_csrf
 from v_web.web.invitation import router as invitation_router
 from v_web.web.orders import router as orders_router
 from v_web.web.owner_orders import router as owner_orders_router
+from v_web.web.owner_projects import router as owner_projects_router
 from v_web.web.password_recovery import router as password_recovery_router
 from v_web.web.projects import router as projects_router
-from v_web.web.owner_projects import router as owner_projects_router
 from v_web.web.rate_limit import require_rate_limit
 from v_web.web.registration import router as registration_router
 from v_web.web.security import request_validation_error_handler

@@ -56,6 +56,10 @@ def _apply_action(
     actor_id: int,
     action: OrderAction,
 ) -> Order:
+    order_id = order.id
+    if order_id is None:
+        raise ValueError("A persisted order is required.")
+
     target_status = {
         "start": OrderStatus.IN_PROGRESS,
         "complete": OrderStatus.COMPLETED,
@@ -95,7 +99,7 @@ def _apply_action(
     changed = session.exec(
         update(Order)
         .where(
-            col(Order.id) == order.id,
+            col(Order.id) == order_id,
             col(Order.status).in_(source_statuses[action]),
         )
         .values(
@@ -120,7 +124,7 @@ def _apply_action(
     previous_status = order.status
     session.add(
         OrderTransition(
-            order_id=order.id,
+            order_id=order_id,
             actor_id=actor_id,
             previous_status=previous_status,
             new_status=target_status,

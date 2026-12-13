@@ -480,7 +480,7 @@ async def update_client_page(
             )
         values = dict(entries)
         try:
-            update = ClientUpdate.model_validate(values)
+            profile_update = ClientUpdate.model_validate(values)
         except ValidationError:
             client = _client(session, client_id)
             identity = session.exec(
@@ -512,7 +512,7 @@ async def update_client_page(
                 status_code=422,
             )
         client = _client(session, client_id)
-        update_client_profile(session, client, update)
+        update_client_profile(session, client, profile_update)
     return RedirectResponse(f"/owner/clients/manage/{client_id}", status_code=303)
 
 
@@ -550,7 +550,7 @@ async def request_client_email_change(
     media_type = (
         request.headers.get("content-type", "").partition(";")[0].strip().lower()
     )
-    email: object = None
+    email: str | None = None
     if media_type == "application/json":
         try:
             body = await request.json()
@@ -561,13 +561,14 @@ async def request_client_email_change(
             )
     else:
         async with request.form() as form:
-            email = form.get("email")
+            form_email = form.get("email")
+            email = form_email if isinstance(form_email, str) else None
     with _owner_transaction(session, request):
         _client(session, client_id)
         identity = session.exec(
             select(Identity).where(Identity.client_id == client_id)
         ).one_or_none()
-        if identity is None or not isinstance(email, str):
+        if identity is None or email is None:
             raise HTTPException(
                 422, "Enter a valid email address.", headers=PRIVATE_HEADERS
             )

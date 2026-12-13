@@ -12,9 +12,9 @@ from v_web.mail import (
     SmtpEmailSender,
     build_email_sender,
     build_invitation_message,
+    build_password_reset_message,
     build_verification_message,
     send_invitation_email,
-    build_password_reset_message,
     send_password_reset_email,
     send_verification_email,
 )
