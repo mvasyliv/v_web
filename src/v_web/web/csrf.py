@@ -5,7 +5,7 @@ from fastapi import HTTPException, Request, Response
 
 from v_web.tokens import generate_token, is_well_formed_token
 from v_web.web.security import PRIVATE_HEADERS
-
+# web session
 SESSION_COOKIE = "v_web_session"
 
 
